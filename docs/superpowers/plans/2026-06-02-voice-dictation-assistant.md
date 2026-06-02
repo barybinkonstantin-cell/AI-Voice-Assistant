@@ -1403,7 +1403,7 @@ git commit -m "feat: process text after transcription"
 - Modify: `src/App.tsx`
 - Modify: `src/types.ts`
 
-- [ ] **Step 1: Add labels**
+- [x] **Step 1: Add labels**
 
 In `src/App.tsx`, add:
 
@@ -1415,7 +1415,7 @@ const PROCESSING_MODES = [
 ] as const;
 ```
 
-- [ ] **Step 2: Add select to onboarding/settings**
+- [x] **Step 2: Add select to onboarding/settings**
 
 Render:
 
@@ -1437,7 +1437,7 @@ Render:
 </select>
 ```
 
-- [ ] **Step 3: Build**
+- [x] **Step 3: Build**
 
 Run:
 
@@ -1451,7 +1451,7 @@ Expected:
 Processing mode UI compiles
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 Run:
 

@@ -16,6 +16,12 @@ const OPENAI_MODELS = [
   { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe" },
 ];
 
+const PROCESSING_MODES = [
+  { value: "as_spoken", label: "Как сказано" },
+  { value: "punctuation", label: "Исправить пунктуацию" },
+  { value: "business", label: "Деловой текст" },
+] as const;
+
 const fieldStyle = {
   background: "var(--card)",
   border: "1px solid var(--border)",
@@ -94,6 +100,32 @@ function ConnectionSettings({
       {apiKeyStatus === "error" && apiKeyError && (
         <p className="text-xs" style={{ color: "#ff453a" }}>{apiKeyError}</p>
       )}
+    </div>
+  );
+}
+
+function ProcessingModeSelect({
+  settings,
+  onChange,
+}: {
+  settings: AppSettings;
+  onChange: (processingMode: AppSettings["processing_mode"]) => void;
+}) {
+  return (
+    <div>
+      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Text Processing</label>
+      <select
+        value={settings.processing_mode}
+        onChange={(e) => onChange(e.target.value as AppSettings["processing_mode"])}
+        className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+        style={fieldStyle}
+      >
+        {PROCESSING_MODES.map((mode) => (
+          <option key={mode.value} value={mode.value}>
+            {mode.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -413,6 +445,14 @@ function App() {
               apiKeyError={apiKeyError}
               primaryTestButton
             />
+            <div className="mt-3">
+              <ProcessingModeSelect
+                settings={settings}
+                onChange={(processingMode) =>
+                  setSettings({ ...settings, processing_mode: processingMode })
+                }
+              />
+            </div>
           </div>
 
           {/* Step 2: Microphone (required) */}
@@ -505,6 +545,12 @@ function App() {
             onTest={testConnection}
             apiKeyStatus={apiKeyStatus}
             apiKeyError={apiKeyError}
+          />
+          <ProcessingModeSelect
+            settings={settings}
+            onChange={(processingMode) =>
+              setSettings({ ...settings, processing_mode: processingMode })
+            }
           />
           <div>
             <div className="flex items-center justify-between">
