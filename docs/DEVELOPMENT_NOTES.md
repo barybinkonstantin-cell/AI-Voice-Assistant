@@ -130,6 +130,30 @@ cd src-tauri && cargo build
 - `cargo test`: успешно, 6 тестов пройдены
 - `cargo build`: успешно
 
+## 2026-06-02 - Phase 3.2 record from selected microphone
+
+### Что сделано
+
+- `AudioRecorder::start` теперь принимает `selected_microphone`.
+- Добавлен helper `select_input_device`.
+- Если микрофон выбран, recorder ищет устройство по имени.
+- Если микрофон не выбран, используется системный default input device.
+- `start_recording` передаёт в recorder значение `saved.selected_microphone`.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo fmt
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `cargo fmt`: успешно
+- `cargo test`: успешно, 6 тестов пройдены
+- `cargo build`: успешно
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.

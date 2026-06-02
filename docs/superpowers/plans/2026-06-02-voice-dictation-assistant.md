@@ -945,7 +945,7 @@ git commit -m "feat: list available microphones"
 - Modify: `src-tauri/src/recorder.rs`
 - Modify: `src-tauri/src/lib.rs`
 
-- [ ] **Step 1: Change recorder start signature**
+- [x] **Step 1: Change recorder start signature**
 
 Change:
 
@@ -959,7 +959,7 @@ To:
 pub fn start(&self, app_handle: AppHandle, selected_microphone: Option<String>) -> Result<()>
 ```
 
-- [ ] **Step 2: Add device selection helper**
+- [x] **Step 2: Add device selection helper**
 
 In `src-tauri/src/recorder.rs`, add:
 
@@ -983,7 +983,7 @@ fn select_input_device(
 }
 ```
 
-- [ ] **Step 3: Use selected microphone inside worker**
+- [x] **Step 3: Use selected microphone inside worker**
 
 Replace:
 
@@ -1011,7 +1011,7 @@ let device = match select_input_device(&host, selected_microphone.as_deref()) {
 };
 ```
 
-- [ ] **Step 4: Pass setting from `lib.rs`**
+- [x] **Step 4: Pass setting from `lib.rs`**
 
 In `start_recording`, load settings and call:
 
@@ -1023,7 +1023,7 @@ if let Err(e) = recorder.start(app_handle.clone(), saved.selected_microphone.clo
 }
 ```
 
-- [ ] **Step 5: Build**
+- [x] **Step 5: Build**
 
 Run:
 
@@ -1039,7 +1039,7 @@ Expected:
 Recorder compiles with selected microphone
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Run:
 

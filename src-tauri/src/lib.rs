@@ -64,21 +64,30 @@ fn macos_cursor_screen_bounds() -> Option<(f64, f64, f64, f64)> {
 
     #[repr(C)]
     #[derive(Copy, Clone)]
-    struct CGPoint { x: f64, y: f64 }
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
     unsafe impl Encode for CGPoint {
         const ENCODING: Encoding =
             Encoding::Struct("CGPoint", &[Encoding::Double, Encoding::Double]);
     }
     #[repr(C)]
     #[derive(Copy, Clone)]
-    struct CGSize { width: f64, height: f64 }
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
     unsafe impl Encode for CGSize {
         const ENCODING: Encoding =
             Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
     }
     #[repr(C)]
     #[derive(Copy, Clone)]
-    struct CGRect { origin: CGPoint, size: CGSize }
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
     unsafe impl Encode for CGRect {
         const ENCODING: Encoding =
             Encoding::Struct("CGRect", &[CGPoint::ENCODING, CGSize::ENCODING]);
@@ -88,7 +97,9 @@ fn macos_cursor_screen_bounds() -> Option<(f64, f64, f64, f64)> {
         let mouse: CGPoint = msg_send![AnyClass::get(c"NSEvent")?, mouseLocation];
         let screens: *mut AnyObject = msg_send![AnyClass::get(c"NSScreen")?, screens];
         let count: usize = msg_send![screens, count];
-        if count == 0 { return None; }
+        if count == 0 {
+            return None;
+        }
 
         // Main screen height for Y-axis flip (macOS bottom-left → Tauri top-left)
         let main: *mut AnyObject = msg_send![screens, objectAtIndex: 0usize];
@@ -205,10 +216,9 @@ pub fn run() {
             let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
             let menu = tauri::menu::Menu::with_items(app, &[&show_i, &separator, &quit_i])?;
 
-            let tray_icon = tauri::image::Image::from_bytes(
-                include_bytes!("../icons/tray-icon.png"),
-            )
-            .expect("Failed to load tray icon");
+            let tray_icon =
+                tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
+                    .expect("Failed to load tray icon");
 
             tauri::tray::TrayIconBuilder::new()
                 .icon(tray_icon)
@@ -397,7 +407,10 @@ fn start_recording(app_handle: &tauri::AppHandle) {
     let (pos_x, pos_y) = if let (Some(rx), Some(ry)) = (saved.overlay_rx, saved.overlay_ry) {
         (sx + rx * sw, sy + ry * sh)
     } else {
-        (sx + (sw - OVERLAY_WIDTH) / 2.0, sy + sh - OVERLAY_HEIGHT - OVERLAY_BOTTOM_OFFSET)
+        (
+            sx + (sw - OVERLAY_WIDTH) / 2.0,
+            sy + sh - OVERLAY_HEIGHT - OVERLAY_BOTTOM_OFFSET,
+        )
     };
 
     // Hide main window to prevent it from appearing when overlay activates the app
@@ -438,7 +451,7 @@ fn start_recording(app_handle: &tauri::AppHandle) {
         sound::play_start_sound();
     }
 
-    if let Err(e) = recorder.start(app_handle.clone()) {
+    if let Err(e) = recorder.start(app_handle.clone(), saved.selected_microphone.clone()) {
         log::error!("Failed to start recording: {}", e);
         close_overlay(app_handle);
         return;

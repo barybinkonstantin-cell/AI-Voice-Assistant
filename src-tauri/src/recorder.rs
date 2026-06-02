@@ -44,7 +44,7 @@ impl AudioRecorder {
         *self.is_recording.lock().unwrap()
     }
 
-    pub fn start(&self, app_handle: AppHandle) -> Result<()> {
+    pub fn start(&self, app_handle: AppHandle, selected_microphone: Option<String>) -> Result<()> {
         if self.is_recording() {
             return Ok(());
         }
@@ -58,10 +58,10 @@ impl AudioRecorder {
         // Build stream on worker thread so Stream doesn't need Send
         let worker = thread::spawn(move || {
             let host = cpal::default_host();
-            let device = match host.default_input_device() {
-                Some(d) => d,
-                None => {
-                    log::error!("No input device available");
+            let device = match select_input_device(&host, selected_microphone.as_deref()) {
+                Ok(d) => d,
+                Err(e) => {
+                    log::error!("Failed to select input device: {}", e);
                     *is_recording.lock().unwrap() = false;
                     return;
                 }
@@ -114,22 +114,20 @@ impl AudioRecorder {
 
             let mut buffer: Vec<f32> = Vec::new();
 
-            let drain_audio =
-                |audio_rx: &mpsc::Receiver<Vec<f32>>,
-                 buffer: &mut Vec<f32>,
-                 app_handle: &AppHandle| {
-                    while let Ok(chunk) = audio_rx.try_recv() {
-                        buffer.extend_from_slice(&chunk);
+            let drain_audio = |audio_rx: &mpsc::Receiver<Vec<f32>>,
+                               buffer: &mut Vec<f32>,
+                               app_handle: &AppHandle| {
+                while let Ok(chunk) = audio_rx.try_recv() {
+                    buffer.extend_from_slice(&chunk);
 
-                        if buffer.len() % 512 < chunk.len() {
-                            let recent = &buffer[buffer.len().saturating_sub(512)..];
-                            let rms = (recent.iter().map(|s| s * s).sum::<f32>()
-                                / recent.len() as f32)
-                                .sqrt();
-                            let _ = app_handle.emit("audio-level", rms.min(1.0));
-                        }
+                    if buffer.len() % 512 < chunk.len() {
+                        let recent = &buffer[buffer.len().saturating_sub(512)..];
+                        let rms = (recent.iter().map(|s| s * s).sum::<f32>() / recent.len() as f32)
+                            .sqrt();
+                        let _ = app_handle.emit("audio-level", rms.min(1.0));
                     }
-                };
+                }
+            };
 
             loop {
                 // Drain audio data
@@ -194,6 +192,24 @@ impl AudioRecorder {
     }
 }
 
+fn select_input_device(
+    host: &cpal::Host,
+    selected_microphone: Option<&str>,
+) -> Result<cpal::Device> {
+    if let Some(selected) = selected_microphone {
+        for device in host.input_devices()? {
+            let name = device.name().unwrap_or_default();
+            if name == selected {
+                return Ok(device);
+            }
+        }
+        anyhow::bail!("Selected microphone is not available: {}", selected);
+    }
+
+    host.default_input_device()
+        .ok_or_else(|| anyhow::anyhow!("No input device available"))
+}
+
 pub fn list_input_devices() -> Result<Vec<MicrophoneDevice>> {
     let host = cpal::default_host();
     let default_name = host
@@ -207,7 +223,9 @@ pub fn list_input_devices() -> Result<Vec<MicrophoneDevice>> {
         let name = device
             .name()
             .unwrap_or_else(|_| format!("Microphone {}", index + 1));
-        let is_default = default_name.as_ref().is_some_and(|default| default == &name);
+        let is_default = default_name
+            .as_ref()
+            .is_some_and(|default| default == &name);
 
         result.push(MicrophoneDevice {
             id: name.clone(),
