@@ -516,7 +516,7 @@ function App() {
         <div className="flex flex-col items-center mb-6">
           <div className="flex items-center gap-2 mb-1">
             <img src={logoUrl} alt="" width={28} height={28} />
-            <h1 className="text-xl font-semibold">NanoWhisper</h1>
+            <h1 className="text-xl font-semibold">Voice Dictation Assistant</h1>
           </div>
           <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Speech to text, simply.</p>
         </div>
@@ -711,7 +711,7 @@ function App() {
       <div className="flex items-center justify-between p-4 pb-2" style={{ background: "var(--bg)" }}>
         <div className="flex items-center gap-2">
           <img src={logoUrl} alt="" width={24} height={24} />
-          <h1 className="text-lg font-semibold">NanoWhisper</h1>
+          <h1 className="text-lg font-semibold">Voice Dictation Assistant</h1>
         </div>
         <button onClick={() => setView("settings")} className="text-xl px-1" style={{ color: "var(--text-secondary)" }}>&#9881;</button>
       </div>

@@ -1,5 +1,5 @@
 [package]
-name = "nanowhisper"
+name = "voice-dictation-assistant"
 version = "0.1.29"
 edition = "2021"
 license = "Apache-2.0"
