@@ -180,6 +180,31 @@ npm run tauri dev
 - `cargo build`: успешно
 - `npm run tauri dev`: Vite поднялся на `http://localhost:1420/`, Tauri binary запустился, процесс остановлен вручную
 
+## 2026-06-02 - Phase 4.1 text processing module
+
+### Что сделано
+
+- Создан `src-tauri/src/text_processing.rs`.
+- Добавлены режимы обработки:
+  - `as_spoken`;
+  - `punctuation`;
+  - `business`.
+- Для `as_spoken` текст только очищается по краям от пробелов.
+- Для `punctuation` и `business` подготовлены prompt-запросы к OpenAI Responses API.
+- Добавлены Rust-тесты для маппинга режимов и поведения `as_spoken`.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo test text_processing --lib
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `cargo test text_processing --lib`: успешно, 3 теста пройдены
+- `cargo build`: успешно
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.

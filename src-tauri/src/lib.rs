@@ -7,6 +7,7 @@ mod permissions;
 mod recorder;
 mod settings;
 mod sound;
+pub mod text_processing;
 mod transcribe;
 
 use history::HistoryManager;

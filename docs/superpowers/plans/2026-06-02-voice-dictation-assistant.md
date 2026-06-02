@@ -1163,7 +1163,7 @@ git commit -m "feat: add microphone selection UI"
 - Modify: `src-tauri/src/lib.rs`
 - Modify: `src-tauri/src/settings.rs`
 
-- [ ] **Step 1: Create processing module**
+- [x] **Step 1: Create processing module**
 
 Create `src-tauri/src/text_processing.rs`:
 
@@ -1258,7 +1258,7 @@ async fn process_with_openai(
 }
 ```
 
-- [ ] **Step 2: Register module**
+- [x] **Step 2: Register module**
 
 In `src-tauri/src/lib.rs`, add:
 
@@ -1266,7 +1266,7 @@ In `src-tauri/src/lib.rs`, add:
 mod text_processing;
 ```
 
-- [ ] **Step 3: Build**
+- [x] **Step 3: Build**
 
 Run:
 
@@ -1282,7 +1282,7 @@ Expected:
 Text processing module compiles
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 Run:
 
