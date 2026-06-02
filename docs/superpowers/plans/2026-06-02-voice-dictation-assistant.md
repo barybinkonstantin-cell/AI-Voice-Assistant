@@ -1961,7 +1961,7 @@ App opens and tray/menu bar icon appears
 
 Implementation note: `npm run tauri dev` successfully started Vite at `http://localhost:1420/` and launched `target/debug/voice-dictation-assistant` on macOS. No startup console errors appeared before the dev process was stopped.
 
-- [ ] **Step 2: Test settings**
+- [x] **Step 2: Test settings**
 
 Manual checks:
 
@@ -1975,7 +1975,9 @@ Shortcut can be configured
 Text mode can be selected
 ```
 
-- [ ] **Step 3: Test dictation in Notes**
+Implementation note: user manually confirmed settings checks 1-3 OK. Text mode was saved as `punctuation` in local settings. Manual test confirmed transcription, clipboard, history, and later auto-paste in Notes/TextEdit.
+
+- [x] **Step 3: Test dictation in Notes**
 
 Manual checks:
 
@@ -1989,6 +1991,8 @@ Text appears in Notes
 No Enter is pressed
 History entry appears
 ```
+
+Implementation note: after switching macOS paste to native `CGEvent` and restoring target focus, user confirmed text inserted automatically in Notes/TextEdit.
 
 - [ ] **Step 4: Test dictation in browser input**
 

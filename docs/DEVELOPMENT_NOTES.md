@@ -579,6 +579,38 @@ cd src-tauri && cargo build
 - Повторить диктовку в Notes/TextEdit.
 - Если текст всё ещё не вставится, прочитать `~/.nanowhisper/auto-paste-debug.log`.
 
+## 2026-06-02 - macOS auto-paste confirmed
+
+### Что проверено руками
+
+- После перехода на native `CGEvent` пользователь повторил диктовку в Notes/TextEdit.
+- Текст вставился автоматически.
+- Diagnostic log перед удалением временной диагностики показывал:
+  - target app PID запомнен;
+  - clipboard записан;
+  - target app активирован;
+  - `simulate paste ok`.
+
+### Итог
+
+- macOS startup: успешно.
+- Settings/API key/microphone/permissions: успешно по ручной проверке пользователя.
+- Text mode: сохранён как `punctuation`.
+- Notes/TextEdit dictation: успешно.
+- Auto-paste: успешно.
+- History: успешно.
+
+### Что ещё открыто
+
+- Browser input manual test.
+- Paste fallback manual test.
+- Windows manual test.
+
+### Cleanup
+
+- Временный runtime debug helper `debug_auto_paste_event` удалён из кода после подтверждения исправления.
+- Файл `~/.nanowhisper/auto-paste-debug.log` можно удалить вручную; приложение больше не должно его обновлять.
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:
