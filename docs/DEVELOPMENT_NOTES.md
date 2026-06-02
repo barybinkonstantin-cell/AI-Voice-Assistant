@@ -492,6 +492,45 @@ cd src-tauri && cargo build
 - `cargo test`: успешно, 13 тестов пройдены.
 - `cargo build`: успешно.
 
+## 2026-06-02 - Auto-paste focus restore on macOS
+
+### Симптом
+
+- После замены `Key::Other(9)` на `Key::Unicode('v')` авто-вставка всё ещё не сработала.
+- Clipboard и история продолжили работать.
+
+### Обновлённая гипотеза
+
+- Симуляция `Cmd+V` может выполняться, но не в Notes/TextEdit/browser input.
+- Вероятная причина: после overlay/окна Tauri фокус не возвращается в приложение, где пользователь поставил курсор.
+
+### Исправление
+
+- На macOS перед стартом записи приложение запоминает PID текущего frontmost application.
+- Перед автоматической вставкой приложение закрывает overlay, возвращает фокус этому PID через `NSRunningApplication.activateWithOptions`, ждёт короткую паузу и только потом симулирует paste.
+- Добавлен тест `ignores_invalid_or_current_process_paste_targets`, чтобы не пытаться активировать невалидный PID или сам процесс приложения.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo test ignores_invalid_or_current_process_paste_targets --lib
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- Точечный тест прошёл.
+- `npm run build`: успешно.
+- `cargo test`: успешно, 14 тестов пройдены.
+- `cargo build`: успешно.
+
+### Что нужно проверить руками
+
+- Повторить диктовку в Notes/TextEdit.
+- Ожидаемый результат: текст вставляется автоматически без ручного `Cmd+V`.
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:

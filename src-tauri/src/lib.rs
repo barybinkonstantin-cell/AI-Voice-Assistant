@@ -304,7 +304,90 @@ pub fn run() {
 
 static SHORTCUT_PROCESSING: AtomicBool = AtomicBool::new(false);
 static LAST_SHORTCUT_TIME: AtomicU64 = AtomicU64::new(0);
+#[cfg(target_os = "macos")]
+static LAST_PASTE_TARGET_PID: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 const DEBOUNCE_MS: u64 = 500;
+
+#[cfg(target_os = "macos")]
+fn is_valid_paste_target_pid(pid: i32, current_pid: i32) -> bool {
+    pid > 0 && pid != current_pid
+}
+
+#[cfg(test)]
+mod paste_target_tests {
+    use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn ignores_invalid_or_current_process_paste_targets() {
+        assert!(!is_valid_paste_target_pid(0, 123));
+        assert!(!is_valid_paste_target_pid(-1, 123));
+        assert!(!is_valid_paste_target_pid(123, 123));
+        assert!(is_valid_paste_target_pid(456, 123));
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn macos_frontmost_application_pid() -> Option<i32> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+
+    unsafe {
+        let workspace: *mut AnyObject = msg_send![AnyClass::get(c"NSWorkspace")?, sharedWorkspace];
+        if workspace.is_null() {
+            return None;
+        }
+        let app: *mut AnyObject = msg_send![workspace, frontmostApplication];
+        if app.is_null() {
+            return None;
+        }
+        let pid: i32 = msg_send![app, processIdentifier];
+        Some(pid)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn remember_paste_target() {
+    let current_pid = std::process::id() as i32;
+    if let Some(pid) = macos_frontmost_application_pid() {
+        if is_valid_paste_target_pid(pid, current_pid) {
+            LAST_PASTE_TARGET_PID.store(pid, Ordering::SeqCst);
+            log::info!("Remembered paste target pid: {}", pid);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn reactivate_paste_target() {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+
+    let pid = LAST_PASTE_TARGET_PID.load(Ordering::SeqCst);
+    if !is_valid_paste_target_pid(pid, std::process::id() as i32) {
+        return;
+    }
+
+    unsafe {
+        let app: *mut AnyObject = msg_send![
+            AnyClass::get(c"NSRunningApplication").expect("NSRunningApplication class"),
+            runningApplicationWithProcessIdentifier: pid
+        ];
+        if app.is_null() {
+            log::warn!("Paste target app no longer exists: {}", pid);
+            return;
+        }
+
+        // NSApplicationActivateIgnoringOtherApps = 1 << 1.
+        let activated: bool = msg_send![app, activateWithOptions: 2usize];
+        log::info!("Reactivated paste target pid {}: {}", pid, activated);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn remember_paste_target() {}
+
+#[cfg(not(target_os = "macos"))]
+fn reactivate_paste_target() {}
 
 pub fn register_shortcut(app_handle: &tauri::AppHandle, settings: &AppSettings) {
     let shortcut_str = &settings.shortcut;
@@ -405,6 +488,8 @@ fn toggle_recording(app_handle: &tauri::AppHandle) {
 
 fn start_recording(app_handle: &tauri::AppHandle) {
     let recorder = app_handle.state::<Arc<AudioRecorder>>();
+
+    remember_paste_target();
 
     let saved = settings::get_settings();
     let (sx, sy, sw, sh) = cursor_screen_bounds(app_handle);
@@ -593,6 +678,8 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
                 let paste_handle = handle.clone();
                 std::thread::spawn(move || {
                     // Wait for previous app to regain focus
+                    std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
+                    reactivate_paste_target();
                     std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
                     if let Err(e) = paste::simulate_paste(&paste_handle) {
                         log::error!("Paste failed: {}", e);
