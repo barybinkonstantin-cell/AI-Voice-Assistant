@@ -256,11 +256,7 @@ pub fn run() {
                 let _ = w.show();
             }
 
-            log::info!(
-                "App started. Provider: {}, Shortcut: {}",
-                settings.provider,
-                settings.shortcut
-            );
+            log::info!("App started. Shortcut: {}", settings.shortcut);
             let active_key_set = !settings.active_api_key().trim().is_empty();
             log::info!("API key configured: {}", active_key_set);
 
@@ -509,7 +505,6 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let audio_path_str = audio_path.to_string_lossy().to_string();
 
     let settings = settings::get_settings();
-    let is_gemini = settings.is_gemini();
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {
         log::error!("API key not configured!");
@@ -548,31 +543,20 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let handle = app_handle.clone();
     let history = history.inner().clone();
     let model = settings.model.clone();
-    let language = settings.language.clone();
     let base_url = settings.openai_base_url().to_string();
 
-    log::info!("Calling {} API with model={}...", settings.provider, model);
+    log::info!("Calling OpenAI transcription API with model={}...", model);
 
     tauri::async_runtime::spawn(async move {
-        let lang = if language == "auto" {
-            None
-        } else {
-            Some(language.as_str())
-        };
-
-        let result = if is_gemini {
-            transcribe::transcribe_gemini(&http_client, &active_key, &model, wav_data, lang).await
-        } else {
-            transcribe::transcribe_audio(
-                &http_client,
-                &active_key,
-                &model,
-                &base_url,
-                wav_data,
-                lang,
-            )
-            .await
-        };
+        let result = transcribe::transcribe_audio(
+            &http_client,
+            &active_key,
+            &model,
+            &base_url,
+            wav_data,
+            None,
+        )
+        .await;
 
         match result {
             Ok(text) => {

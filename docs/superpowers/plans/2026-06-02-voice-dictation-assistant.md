@@ -560,7 +560,7 @@ git commit -m "chore: remove updater from MVP"
 - Modify: `src-tauri/src/commands.rs`
 - Modify: `src-tauri/src/lib.rs`
 
-- [ ] **Step 1: Replace `AppSettings` with MVP fields**
+- [x] **Step 1: Replace `AppSettings` with MVP fields**
 
 In `src-tauri/src/settings.rs`, define:
 
@@ -654,7 +654,7 @@ pub fn save_settings(settings: &AppSettings) {
 }
 ```
 
-- [ ] **Step 2: Remove provider-specific checks from `commands.rs`**
+- [x] **Step 2: Remove provider-specific checks from `commands.rs`**
 
 In `validate_api_key`, use only:
 
@@ -678,7 +678,7 @@ pub async fn validate_api_key(settings: AppSettings) -> Result<(), String> {
 }
 ```
 
-- [ ] **Step 3: Remove provider logging from `lib.rs`**
+- [x] **Step 3: Remove provider logging from `lib.rs`**
 
 Replace provider startup log with:
 
@@ -688,7 +688,7 @@ let active_key_set = !settings.active_api_key().trim().is_empty();
 log::info!("API key configured: {}", active_key_set);
 ```
 
-- [ ] **Step 4: Build**
+- [x] **Step 4: Build**
 
 Run:
 
@@ -705,7 +705,7 @@ Expected:
 No references to removed provider fields
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run:
 

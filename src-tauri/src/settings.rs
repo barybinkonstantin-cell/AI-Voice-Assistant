@@ -1,33 +1,21 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-pub const PROVIDER_OPENAI: &str = "openai";
-pub const PROVIDER_GEMINI: &str = "gemini";
-pub const PROVIDER_CUSTOM_OPENAI: &str = "custom_openai";
 pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
+pub const MODEL_GPT_4O_TRANSCRIBE: &str = "gpt-4o-transcribe";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
-    #[serde(default = "default_provider")]
-    pub provider: String,
-    #[serde(default = "default_api_key")]
+    #[serde(default)]
     pub api_key: String,
-    #[serde(default)]
-    pub gemini_api_key: String,
-    #[serde(default)]
-    pub custom_api_key: String,
-    #[serde(default)]
-    pub custom_base_url: String,
     #[serde(default = "default_model")]
     pub model: String,
-    #[serde(default = "default_language")]
-    pub language: String,
-    #[serde(default = "default_proxy_mode")]
-    pub proxy_mode: String,
     #[serde(default)]
-    pub proxy_url: String,
+    pub selected_microphone: Option<String>,
     #[serde(default = "default_shortcut")]
     pub shortcut: String,
+    #[serde(default = "default_processing_mode")]
+    pub processing_mode: String,
     #[serde(default = "default_sound_enabled")]
     pub sound_enabled: bool,
     #[serde(default)]
@@ -36,23 +24,14 @@ pub struct AppSettings {
     pub overlay_ry: Option<f64>,
 }
 
-fn default_provider() -> String {
-    PROVIDER_OPENAI.to_string()
-}
-fn default_api_key() -> String {
-    String::new()
-}
 fn default_model() -> String {
-    "gpt-4o-transcribe".to_string()
-}
-fn default_language() -> String {
-    "auto".to_string()
-}
-fn default_proxy_mode() -> String {
-    "system".to_string()
+    MODEL_GPT_4O_TRANSCRIBE.to_string()
 }
 fn default_shortcut() -> String {
     String::new()
+}
+fn default_processing_mode() -> String {
+    "as_spoken".to_string()
 }
 fn default_sound_enabled() -> bool {
     true
@@ -61,16 +40,11 @@ fn default_sound_enabled() -> bool {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            provider: default_provider(),
-            api_key: default_api_key(),
-            gemini_api_key: String::new(),
-            custom_api_key: String::new(),
-            custom_base_url: String::new(),
+            api_key: String::new(),
             model: default_model(),
-            language: default_language(),
-            proxy_mode: default_proxy_mode(),
-            proxy_url: String::new(),
+            selected_microphone: None,
             shortcut: default_shortcut(),
+            processing_mode: default_processing_mode(),
             sound_enabled: default_sound_enabled(),
             overlay_rx: None,
             overlay_ry: None,
@@ -79,28 +53,12 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
-    pub fn is_gemini(&self) -> bool {
-        self.provider == PROVIDER_GEMINI
-    }
-
-    pub fn is_custom_openai(&self) -> bool {
-        self.provider == PROVIDER_CUSTOM_OPENAI
-    }
-
     pub fn active_api_key(&self) -> &str {
-        match self.provider.as_str() {
-            PROVIDER_GEMINI => &self.gemini_api_key,
-            PROVIDER_CUSTOM_OPENAI => &self.custom_api_key,
-            _ => &self.api_key,
-        }
+        &self.api_key
     }
 
     pub fn openai_base_url(&self) -> &str {
-        if self.is_custom_openai() {
-            &self.custom_base_url
-        } else {
-            DEFAULT_OPENAI_BASE_URL
-        }
+        DEFAULT_OPENAI_BASE_URL
     }
 }
 
@@ -122,5 +80,33 @@ pub fn save_settings(settings: &AppSettings) {
     let path = dir.join("settings.json");
     if let Ok(json) = serde_json::to_string_pretty(settings) {
         let _ = std::fs::write(&path, json);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_settings_are_openai_only_mvp_values() {
+        let settings = AppSettings::default();
+
+        assert_eq!(settings.api_key, "");
+        assert_eq!(settings.model, MODEL_GPT_4O_TRANSCRIBE);
+        assert_eq!(settings.selected_microphone, None);
+        assert_eq!(settings.shortcut, "");
+        assert_eq!(settings.processing_mode, "as_spoken");
+        assert!(settings.sound_enabled);
+        assert_eq!(settings.openai_base_url(), DEFAULT_OPENAI_BASE_URL);
+    }
+
+    #[test]
+    fn active_api_key_uses_openai_api_key_field() {
+        let settings = AppSettings {
+            api_key: "sk-test".to_string(),
+            ..Default::default()
+        };
+
+        assert_eq!(settings.active_api_key(), "sk-test");
     }
 }

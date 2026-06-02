@@ -68,20 +68,14 @@ pub async fn validate_api_key(settings: AppSettings) -> Result<(), String> {
     }
 
     let client = crate::http::client_for_settings(&settings).map_err(|e| e.to_string())?;
-    if settings.is_gemini() {
-        crate::transcribe::validate_gemini_api_key(&client, &active_key)
-            .await
-            .map_err(|e| e.to_string())
-    } else {
-        crate::transcribe::validate_api_key(
-            &client,
-            &active_key,
-            &settings.model,
-            settings.openai_base_url(),
-        )
-        .await
-        .map_err(|e| e.to_string())
-    }
+    crate::transcribe::validate_api_key(
+        &client,
+        &active_key,
+        &settings.model,
+        settings.openai_base_url(),
+    )
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -146,35 +140,22 @@ pub async fn retry_transcription(
     let wav_data = std::fs::read(audio_path).map_err(|e| e.to_string())?;
 
     let settings = crate::settings::get_settings();
-    let is_gemini = settings.is_gemini();
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {
         return Err("API key not configured".into());
     }
 
-    let lang = if settings.language == "auto" {
-        None
-    } else {
-        Some(settings.language.as_str())
-    };
-
     let client = crate::http::client_for_settings(&settings).map_err(|e| e.to_string())?;
-    let text = if is_gemini {
-        transcribe::transcribe_gemini(&client, &active_key, &settings.model, wav_data, lang)
-            .await
-            .map_err(|e| e.to_string())?
-    } else {
-        transcribe::transcribe_audio(
-            &client,
-            &active_key,
-            &settings.model,
-            settings.openai_base_url(),
-            wav_data,
-            lang,
-        )
-        .await
-        .map_err(|e| e.to_string())?
-    };
+    let text = transcribe::transcribe_audio(
+        &client,
+        &active_key,
+        &settings.model,
+        settings.openai_base_url(),
+        wav_data,
+        None,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
 
     // Update entry in place (preserves ID and audio_path)
     history

@@ -45,6 +45,35 @@ npm run build
 - `0d4ec9a chore: remove updater from MVP`
 - `62c1434 docs: record phase 1 progress`
 
+## 2026-06-02 - Phase 2.1 OpenAI-only backend settings
+
+### Что сделано
+
+- `AppSettings` в Rust упрощён под MVP:
+  - один `api_key`;
+  - модель по умолчанию `gpt-4o-transcribe`;
+  - будущие поля `selected_microphone` и `processing_mode`;
+  - без Gemini/custom provider/proxy/language настроек.
+- Проверка API key теперь использует только OpenAI transcription endpoint.
+- Основной поток записи и retry-транскрибации теперь идут только через OpenAI.
+- HTTP-клиент упрощён: без пользовательских proxy-настроек.
+- Удалён неиспользуемый Gemini-код из Rust backend.
+- Добавлены Rust-тесты на дефолтные OpenAI-only настройки.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `npm run build`: успешно
+- `cargo test`: успешно, 6 тестов пройдены
+- `cargo build`: успешно
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.
