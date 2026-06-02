@@ -409,6 +409,49 @@ rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs src/rec
 - Paste fallback: не проверено.
 - Known issues: полная ручная диктовка ещё не выполнена.
 
+## 2026-06-02 - Phase 10.1 static verification
+
+### Что проверено
+
+- Запрещённые старые provider/model строки:
+  - `whisper-1`;
+  - `Gemini`;
+  - `OpenAI-compatible`.
+- Использование OpenAI API key.
+- Отсутствие постоянного хранения аудио в рабочем коде.
+- Отсутствие симуляции `Enter` после вставки.
+- Frontend production build.
+- Rust tests.
+- Rust build.
+
+### Команды
+
+```bash
+rg "whisper-1|Gemini|OpenAI-compatible" src src-tauri
+rg "api_key|active_key|bearer|Authorization" src-tauri/src
+rg "audio_path|audio_dir|\\.wav" src-tauri/src
+rg "Key::Return|Key::Enter|Enter|Return" src-tauri/src/paste.rs src-tauri/src/lib.rs
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+### Результат
+
+- Старые provider/model строки в `src` и `src-tauri`: совпадений нет.
+- API key используется в settings/request-коде и `.bearer_auth(...)`; значение ключа в логи не выводится.
+- В логах есть только безопасная строка `API key configured: true/false`.
+- `audio_path` остался только в legacy-миграции и тесте миграции старой истории.
+- `.wav` встречается только в legacy test data и multipart file name для OpenAI upload.
+- Поиск `Enter/Return` нашёл только `Returns` в комментариях, не симуляцию клавиши.
+- `npm run build`: успешно.
+- `cargo test`: успешно, 12 тестов пройдены.
+- `cargo build`: успешно.
+
+### Что остаётся открытым
+
+- Полная ручная Phase 9: OpenAI API key, microphone permission, Accessibility permission, hotkey, диктовка в Notes/TextEdit/browser input и paste fallback.
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:

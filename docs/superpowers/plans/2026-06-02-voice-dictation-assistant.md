@@ -2138,7 +2138,7 @@ git commit -m "docs: record Windows manual test results"
 
 - Modify only if verification finds issues.
 
-- [ ] **Step 1: Check forbidden model**
+- [x] **Step 1: Check forbidden model**
 
 Run:
 
@@ -2152,7 +2152,9 @@ Expected:
 No matches
 ```
 
-- [ ] **Step 2: Check API key logging**
+Implementation note: no matches in `src` or `src-tauri`.
+
+- [x] **Step 2: Check API key logging**
 
 Run:
 
@@ -2166,7 +2168,9 @@ Expected:
 API key is used for requests/settings only and not printed in logs
 ```
 
-- [ ] **Step 3: Check no persistent audio paths**
+Implementation note: API key appears in settings/request code and `.bearer_auth(...)`. The app logs only `API key configured: true/false`, not the key value.
+
+- [x] **Step 3: Check no persistent audio paths**
 
 Run:
 
@@ -2182,7 +2186,9 @@ No persistent history audio_path usage
 
 Note: `.wav` can still appear in upload file names such as `audio.wav` for OpenAI multipart upload.
 
-- [ ] **Step 4: Check no Enter simulation**
+Implementation note: `audio_path` remains only in legacy migration/test compatibility code. `.wav` appears only in legacy test data and multipart upload file names.
+
+- [x] **Step 4: Check no Enter simulation**
 
 Run:
 
@@ -2196,7 +2202,9 @@ Expected:
 No Enter simulation after paste
 ```
 
-- [ ] **Step 5: Run builds**
+Implementation note: search found only `Returns` in comments, not keyboard simulation.
+
+- [x] **Step 5: Run builds**
 
 Run:
 
@@ -2213,7 +2221,9 @@ Expected:
 All builds and tests pass
 ```
 
-- [ ] **Step 6: Commit fixes if needed**
+Implementation note: `npm run build` succeeded; `cargo test` passed 12 tests; `cargo build` succeeded.
+
+- [x] **Step 6: Commit fixes if needed**
 
 If files changed:
 
@@ -2223,6 +2233,8 @@ git commit -m "fix: complete MVP verification"
 ```
 
 If no files changed, do not commit.
+
+Implementation note: no code fixes were needed. Documentation results were committed separately.
 
 ### Task 10.2: MVP Acceptance Checklist
 
