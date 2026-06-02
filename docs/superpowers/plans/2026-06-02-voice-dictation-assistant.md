@@ -1945,7 +1945,7 @@ git commit -m "refactor: simplify MVP settings UI"
 
 - Create or modify: `docs/DEVELOPMENT_NOTES.md`
 
-- [ ] **Step 1: Start app**
+- [x] **Step 1: Start app**
 
 Run:
 
@@ -1958,6 +1958,8 @@ Expected:
 ```text
 App opens and tray/menu bar icon appears
 ```
+
+Implementation note: `npm run tauri dev` successfully started Vite at `http://localhost:1420/` and launched `target/debug/voice-dictation-assistant` on macOS. No startup console errors appeared before the dev process was stopped.
 
 - [ ] **Step 2: Test settings**
 
@@ -2011,7 +2013,7 @@ App shows fallback message
 Manual Cmd+V inserts text
 ```
 
-- [ ] **Step 6: Document result**
+- [x] **Step 6: Document result**
 
 Append to `docs/DEVELOPMENT_NOTES.md`:
 
@@ -2028,6 +2030,8 @@ Append to `docs/DEVELOPMENT_NOTES.md`:
 - Paste fallback:
 - Known issues:
 ```
+
+Implementation note: partial macOS result recorded in `docs/DEVELOPMENT_NOTES.md`. Settings, dictation in Notes/browser, and paste fallback remain open for hands-on testing with API key and microphone.
 
 - [ ] **Step 7: Commit notes**
 

@@ -377,6 +377,38 @@ rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs src/rec
 - `cargo build`: успешно
 - `rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs src/recorder.rs src/transcribe.rs`: успешно
 
+## 2026-06-02 - Phase 9 macOS manual test, partial
+
+### Что проверено
+
+- `npm run tauri dev` успешно запустил Vite на `http://localhost:1420/`.
+- Tauri dev-сборка успешно запустила binary `target/debug/voice-dictation-assistant`.
+- За несколько секунд после запуска ошибок в консоли не появилось.
+- Dev-процессы после проверки остановлены вручную.
+
+### Что ещё нужно проверить руками
+
+- Ввод и проверку OpenAI API key.
+- Запрос разрешений Microphone и Accessibility.
+- Появление списка микрофонов.
+- Настройку shortcut.
+- Выбор Text mode.
+- Диктовку в Notes/TextEdit.
+- Диктовку в browser input.
+- Что приложение не нажимает Enter и не отправляет сообщения автоматически.
+- Paste fallback без Accessibility permission: текст должен остаться в clipboard, а UI должен показать подсказку.
+
+### Результат
+
+- macOS startup check: успешно.
+- API key check: не проверено.
+- Microphone selection: не проверено.
+- Hotkey: не проверено.
+- Notes paste: не проверено.
+- Browser paste: не проверено.
+- Paste fallback: не проверено.
+- Known issues: полная ручная диктовка ещё не выполнена.
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:
