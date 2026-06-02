@@ -1,23 +1,26 @@
+export type ProcessingMode = "as_spoken" | "punctuation" | "business";
+
+export interface MicrophoneDevice {
+  id: string;
+  name: string;
+  is_default: boolean;
+}
+
 export interface HistoryEntry {
   id: number;
   text: string;
-  model: string;
+  transcription_model: string;
+  processing_mode: ProcessingMode;
   timestamp: number;
   duration_ms: number | null;
-  audio_path: string | null;
 }
 
 export interface AppSettings {
-  provider: string;
   api_key: string;
-  gemini_api_key: string;
-  custom_api_key: string;
-  custom_base_url: string;
   model: string;
-  language: string;
-  proxy_mode: string;
-  proxy_url: string;
+  selected_microphone: string | null;
   shortcut: string;
+  processing_mode: ProcessingMode;
   sound_enabled: boolean;
   overlay_rx: number | null;
   overlay_ry: number | null;

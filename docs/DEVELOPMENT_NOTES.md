@@ -74,6 +74,41 @@ cd src-tauri && cargo build
 - `cargo test`: успешно, 6 тестов пройдены
 - `cargo build`: успешно
 
+## 2026-06-02 - Phase 2.2 OpenAI-only frontend settings
+
+### Что сделано
+
+- `src/types.ts` обновлён под MVP-настройки:
+  - `api_key`;
+  - `model`;
+  - `selected_microphone`;
+  - `shortcut`;
+  - `processing_mode`;
+  - `sound_enabled`;
+  - позиция overlay.
+- Из UI настроек удалены:
+  - выбор provider;
+  - Gemini API key;
+  - custom OpenAI base URL;
+  - proxy-настройки;
+  - выбор языка.
+- В форме подключения оставлены только OpenAI API key, модель `gpt-4o-transcribe` и кнопка проверки.
+- Из списка истории убрана retry-кнопка, потому что целевой MVP не должен зависеть от постоянного хранения аудио.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `npm run build`: успешно
+- `cargo test`: успешно, 6 тестов пройдены
+- `cargo build`: успешно
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.

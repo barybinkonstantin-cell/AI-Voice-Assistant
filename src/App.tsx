@@ -14,19 +14,7 @@ const defaultHotkey = isMac ? "Right ⌘" : "Right Ctrl";
 
 const OPENAI_MODELS = [
   { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe" },
-  { value: "gpt-4o-mini-transcribe", label: "gpt-4o-mini-transcribe" },
-  { value: "whisper-1", label: "whisper-1" },
 ];
-const GEMINI_MODELS = [
-  { value: "gemini-3-flash-preview", label: "Gemini 3 Flash" },
-  { value: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro" },
-];
-const PROVIDER_CUSTOM_OPENAI = "custom_openai";
-const DEFAULT_MODELS: Record<string, string> = {
-  openai: "gpt-4o-transcribe",
-  gemini: "gemini-3-flash-preview",
-  [PROVIDER_CUSTOM_OPENAI]: "whisper-1",
-};
 
 const fieldStyle = {
   background: "var(--card)",
@@ -34,37 +22,12 @@ const fieldStyle = {
   color: "var(--text)",
 };
 
-function isGeminiProvider(provider: string): boolean {
-  return provider === "gemini";
-}
-
-function isCustomOpenAIProvider(provider: string): boolean {
-  return provider === PROVIDER_CUSTOM_OPENAI;
-}
-
 function activeApiKey(settings: AppSettings): string {
-  if (isGeminiProvider(settings.provider)) return settings.gemini_api_key;
-  if (isCustomOpenAIProvider(settings.provider)) return settings.custom_api_key;
   return settings.api_key;
 }
 
 function canTestConnection(settings: AppSettings): boolean {
-  if (!activeApiKey(settings).trim() || !settings.model.trim()) return false;
-  if (isCustomOpenAIProvider(settings.provider) && !settings.custom_base_url.trim()) return false;
-  if (settings.proxy_mode === "custom" && !settings.proxy_url.trim()) return false;
-  return true;
-}
-
-function providerKeyLabel(provider: string): string {
-  if (isGeminiProvider(provider)) return "Gemini API Key";
-  if (isCustomOpenAIProvider(provider)) return "API Key";
-  return "OpenAI API Key";
-}
-
-function providerKeyPlaceholder(provider: string): string {
-  if (isGeminiProvider(provider)) return "AIza...";
-  if (isCustomOpenAIProvider(provider)) return "sk-...";
-  return "sk-proj-...";
+  return Boolean(settings.api_key.trim() && settings.model.trim());
 }
 
 function ConnectionSettings({
@@ -85,60 +48,15 @@ function ConnectionSettings({
   const key = activeApiKey(settings);
   const testable = canTestConnection(settings);
 
-  const updateProvider = (provider: string) => {
-    onChange({
-      provider,
-      model: DEFAULT_MODELS[provider] || "whisper-1",
-    });
-  };
-
-  const updateApiKey = (apiKey: string) => {
-    if (isGeminiProvider(settings.provider)) {
-      onChange({ gemini_api_key: apiKey });
-    } else if (isCustomOpenAIProvider(settings.provider)) {
-      onChange({ custom_api_key: apiKey });
-    } else {
-      onChange({ api_key: apiKey });
-    }
-  };
-
   return (
     <div className="space-y-3">
       <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Provider</label>
-        <select
-          value={settings.provider}
-          onChange={(e) => updateProvider(e.target.value)}
-          className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-          style={fieldStyle}
-        >
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Gemini</option>
-          <option value={PROVIDER_CUSTOM_OPENAI}>OpenAI-compatible</option>
-        </select>
-      </div>
-
-      {isCustomOpenAIProvider(settings.provider) && (
-        <div>
-          <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Base URL</label>
-          <input
-            type="url"
-            value={settings.custom_base_url}
-            onChange={(e) => onChange({ custom_base_url: e.target.value })}
-            placeholder="https://api.example.com/v1"
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-            style={fieldStyle}
-          />
-        </div>
-      )}
-
-      <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>{providerKeyLabel(settings.provider)}</label>
+        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>OpenAI API Key</label>
         <input
           type="password"
           value={key}
-          onChange={(e) => updateApiKey(e.target.value)}
-          placeholder={providerKeyPlaceholder(settings.provider)}
+          onChange={(e) => onChange({ api_key: e.target.value })}
+          placeholder="sk-proj-..."
           className="w-full px-3 py-2 rounded-lg text-sm outline-none"
           style={fieldStyle}
         />
@@ -146,56 +64,19 @@ function ConnectionSettings({
 
       <div>
         <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Model</label>
-        {isCustomOpenAIProvider(settings.provider) ? (
-          <input
-            type="text"
-            value={settings.model}
-            onChange={(e) => onChange({ model: e.target.value })}
-            placeholder="whisper-1"
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-            style={fieldStyle}
-          />
-        ) : (
-          <select
-            value={settings.model}
-            onChange={(e) => onChange({ model: e.target.value })}
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-            style={fieldStyle}
-          >
-            {(isGeminiProvider(settings.provider) ? GEMINI_MODELS : OPENAI_MODELS).map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Network</label>
         <select
-          value={settings.proxy_mode}
-          onChange={(e) => onChange({ proxy_mode: e.target.value })}
+          value={settings.model}
+          onChange={(e) => onChange({ model: e.target.value })}
           className="w-full px-3 py-2 rounded-lg text-sm outline-none"
           style={fieldStyle}
         >
-          <option value="system">System Proxy</option>
-          <option value="disabled">No Proxy</option>
-          <option value="custom">Custom Proxy</option>
+          {OPENAI_MODELS.map((model) => (
+            <option key={model.value} value={model.value}>
+              {model.label}
+            </option>
+          ))}
         </select>
       </div>
-
-      {settings.proxy_mode === "custom" && (
-        <div>
-          <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Proxy URL</label>
-          <input
-            type="url"
-            value={settings.proxy_url}
-            onChange={(e) => onChange({ proxy_url: e.target.value })}
-            placeholder="socks5://127.0.0.1:1080"
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-            style={fieldStyle}
-          />
-        </div>
-      )}
 
       <button
         onClick={onTest}
@@ -336,7 +217,6 @@ function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
-  const [retrying, setRetrying] = useState<number | null>(null);
   const [microphoneOk, setMicrophoneOk] = useState(false);
   const [accessibilityOk, setAccessibilityOk] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -431,17 +311,6 @@ function App() {
   const deleteEntry = async (id: number) => {
     await invoke("delete_history_entry", { id });
     setHistory((h) => h.filter((e) => e.id !== id));
-  };
-
-  const retryEntry = async (id: number) => {
-    setRetrying(id);
-    try {
-      await invoke("retry_transcription", { id });
-      await loadHistory();
-    } catch (e) {
-      console.error("Retry failed:", e);
-    }
-    setRetrying(null);
   };
 
   const saveSettings = async () => {
@@ -625,20 +494,6 @@ function App() {
             apiKeyError={apiKeyError}
           />
           <div>
-            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Language</label>
-            <select value={settings.language} onChange={(e) => setSettings({ ...settings, language: e.target.value })} className="w-full px-3 py-2 rounded-lg text-sm outline-none" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text)" }}>
-              <option value="auto">Auto Detect</option>
-              <option value="zh-Hans">Chinese (Simplified)</option>
-              <option value="zh-Hant">Chinese (Traditional)</option>
-              <option value="en">English</option>
-              <option value="ja">Japanese</option>
-              <option value="ko">Korean</option>
-              <option value="es">Spanish</option>
-              <option value="fr">French</option>
-              <option value="de">German</option>
-            </select>
-          </div>
-          <div>
             <div className="flex items-center justify-between">
               <label className="block text-xs" style={{ color: "var(--text-secondary)" }}>Sound Effects</label>
               <button
@@ -767,20 +622,6 @@ function App() {
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                     </svg>
                   </IconBtn>
-                  )}
-                  {entry.audio_path && (
-                    <IconBtn onClick={() => retryEntry(entry.id)} title="Retry">
-                      {retrying === entry.id ? (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: "spin 1s linear infinite" }}>
-                          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                        </svg>
-                      ) : (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="23 4 23 10 17 10" />
-                          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                        </svg>
-                      )}
-                    </IconBtn>
                   )}
                   <IconBtn onClick={() => deleteEntry(entry.id)} title="Delete">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

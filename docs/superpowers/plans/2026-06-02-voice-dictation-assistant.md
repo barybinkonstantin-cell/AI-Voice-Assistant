@@ -721,7 +721,7 @@ git commit -m "refactor: simplify settings for OpenAI MVP"
 - Modify: `src/types.ts`
 - Modify: `src/App.tsx`
 
-- [ ] **Step 1: Replace `AppSettings` in `src/types.ts`**
+- [x] **Step 1: Replace `AppSettings` in `src/types.ts`**
 
 Use:
 
@@ -755,7 +755,7 @@ export interface AppSettings {
 }
 ```
 
-- [ ] **Step 2: Remove provider helpers from `src/App.tsx`**
+- [x] **Step 2: Remove provider helpers from `src/App.tsx`**
 
 Remove frontend logic for:
 
@@ -768,7 +768,7 @@ proxy_mode
 proxy_url
 ```
 
-- [ ] **Step 3: Keep one model option**
+- [x] **Step 3: Keep one model option**
 
 Use:
 
@@ -778,7 +778,7 @@ const OPENAI_MODELS = [
 ];
 ```
 
-- [ ] **Step 4: Make API key helper simple**
+- [x] **Step 4: Make API key helper simple**
 
 Use:
 
@@ -792,7 +792,7 @@ function canTestConnection(settings: AppSettings): boolean {
 }
 ```
 
-- [ ] **Step 5: Replace connection settings form**
+- [x] **Step 5: Replace connection settings form**
 
 The form should include:
 
@@ -816,7 +816,7 @@ The form should include:
 </select>
 ```
 
-- [ ] **Step 6: Build**
+- [x] **Step 6: Build**
 
 Run:
 
@@ -830,7 +830,7 @@ Expected:
 TypeScript has no provider-related errors
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run:
 
