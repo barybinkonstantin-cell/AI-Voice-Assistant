@@ -129,7 +129,7 @@ fn openai_transcription_url(base_url: &str) -> Result<String> {
         format!("{}/audio/transcriptions", base)
     };
 
-    let parsed = reqwest::Url::parse(&url).context("Invalid OpenAI-compatible Base URL")?;
+    let parsed = reqwest::Url::parse(&url).context("Invalid OpenAI Base URL")?;
     match parsed.scheme() {
         "http" | "https" => Ok(parsed.to_string()),
         scheme => anyhow::bail!("Unsupported Base URL scheme: {}", scheme),

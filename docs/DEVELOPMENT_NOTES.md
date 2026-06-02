@@ -266,6 +266,117 @@ cargo test
 cargo build
 ```
 
+## 2026-06-02 - Phase 5 and Phase 6 history without persistent audio
+
+### Что сделано
+
+- История backend переведена на целевую схему без постоянного хранения аудиофайлов:
+  - `text`;
+  - `transcription_model`;
+  - `processing_mode`;
+  - `timestamp`;
+  - `duration_ms`.
+- Поле `audio_path` удалено из рабочей структуры `HistoryEntry`.
+- Команда `retry_transcription` удалена из Tauri-команд и `invoke_handler`.
+- `stop_and_transcribe` больше не сохраняет WAV-файл в `~/.nanowhisper/audio/`.
+- WAV-данные остаются только в памяти и используются для одного запроса к OpenAI.
+- Добавлена безопасная миграция старой истории: данные из старых колонок `model` и `audio_path` переносятся в новую таблицу без потери текста.
+- Добавлен тест, который проверяет перенос старой истории в новую схему.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && cargo test history::tests --lib
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+rustfmt --edition 2021 --check src/history.rs src/commands.rs src/lib.rs
+```
+
+Результат:
+
+- `npm run build`: успешно
+- `cargo test history::tests --lib`: успешно, 2 теста пройдены
+- `cargo test`: успешно, 11 тестов пройдены
+- `cargo build`: успешно
+- `rustfmt --edition 2021 --check src/history.rs src/commands.rs src/lib.rs`: успешно
+
+### Важная заметка
+
+- В рабочем коде больше нет `retry_transcription`, `audio_dir`, `audio_filename`, `get_entry_by_id`, `update_entry` и обращений к `.audio_path`.
+- Строка `audio_path` осталась только в legacy-миграции и тесте миграции, чтобы старые локальные базы корректно обновлялись.
+
+## 2026-06-02 - Phase 7 paste fallback notification
+
+### Что сделано
+
+- Backend теперь отправляет событие `paste-failed`, если автоподстановка через `simulate_paste` не сработала.
+- Frontend слушает событие `paste-failed`.
+- В окне истории показывается подсказка: `Текст скопирован в буфер обмена. Вставьте его вручную.`
+- Подсказка скрывается автоматически через 5 секунд.
+- Проверено, что код не симулирует Enter после вставки.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo test exposes_paste_failed_event_name --lib
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs
+rg -n "Enter|Return|Key::Return|Key::Enter" src-tauri/src src
+```
+
+Результат:
+
+- `cargo test exposes_paste_failed_event_name --lib`: успешно, 1 тест пройден
+- `npm run build`: успешно
+- `cargo test`: успешно, 12 тестов пройдены
+- `cargo build`: успешно
+- `rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs`: успешно
+- Поиск Enter/Return нашёл только комментарии и отображение названия клавиши в UI, не симуляцию нажатия.
+
+## 2026-06-02 - Phase 8 MVP UI simplification
+
+### Что сделано
+
+- Onboarding приведён к MVP-структуре:
+  - OpenAI API key;
+  - Microphone;
+  - Accessibility permission, только на macOS;
+  - Microphone selection;
+  - Shortcut;
+  - Text mode.
+- Settings приведены к MVP-структуре:
+  - OpenAI API key и модель;
+  - Microphone;
+  - Shortcut;
+  - Text mode;
+  - Sound effects;
+  - Permissions.
+- Выбор микрофона вынесен в общий UI-компонент `MicrophoneSelect`, чтобы не дублировать dropdown в onboarding и settings.
+- Из app-кода убраны старые provider-формулировки `Speech Provider`, `Text Processing`, `Gemini`, `OpenAI-compatible`, `Proxy`, `whisper-1`.
+- Дополнительно убраны оставшиеся пользовательские подписи `NanoWhisper` из title основного окна, пункта menu bar/tray, overlay title и macOS permission-текстов.
+- `src/App.css` не менялся, потому что существующих стилей хватило для нового порядка блоков.
+
+### Проверки
+
+```bash
+npm run build
+rg -n "Speech Provider|Text Processing|Gemini|OpenAI-compatible|Proxy|whisper-1" src src-tauri/src
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs src/recorder.rs src/transcribe.rs
+```
+
+Результат:
+
+- `npm run build`: успешно
+- Поиск старых provider-слов в `src` и `src-tauri/src`: совпадений нет
+- `cargo test`: успешно, 12 тестов пройдены
+- `cargo build`: успешно
+- `rustfmt --edition 2021 --check src/lib.rs src/history.rs src/commands.rs src/recorder.rs src/transcribe.rs`: успешно
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:

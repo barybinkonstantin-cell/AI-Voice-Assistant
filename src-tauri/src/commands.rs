@@ -2,8 +2,7 @@ use crate::history::{HistoryEntry, HistoryManager};
 use crate::paste::EnigoState;
 use crate::settings::{self, AppSettings};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[tauri::command]
@@ -121,57 +120,4 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
     let state = EnigoState::new()?;
     app.manage(state);
     Ok(())
-}
-
-#[tauri::command]
-pub async fn retry_transcription(
-    app: AppHandle,
-    history: State<'_, Arc<HistoryManager>>,
-    id: i64,
-) -> Result<String, String> {
-    use crate::transcribe;
-
-    // Get the specific entry by ID
-    let entry = history
-        .get_entry_by_id(id)
-        .map_err(|e| e.to_string())?
-        .ok_or("Entry not found")?;
-    let audio_path = entry
-        .audio_path
-        .as_ref()
-        .ok_or("No audio file for this entry")?;
-
-    // Read WAV file
-    let wav_data = std::fs::read(audio_path).map_err(|e| e.to_string())?;
-
-    let settings = crate::settings::get_settings();
-    let active_key = settings.active_api_key().trim().to_string();
-    if active_key.is_empty() {
-        return Err("API key not configured".into());
-    }
-
-    let client = crate::http::client_for_settings(&settings).map_err(|e| e.to_string())?;
-    let text = transcribe::transcribe_audio(
-        &client,
-        &active_key,
-        &settings.model,
-        settings.openai_base_url(),
-        wav_data,
-        None,
-    )
-    .await
-    .map_err(|e| e.to_string())?;
-
-    // Update entry in place (preserves ID and audio_path)
-    history
-        .update_entry(id, &text, &settings.model, &settings.processing_mode)
-        .map_err(|e| e.to_string())?;
-
-    // Copy + paste
-    let _ = app.clipboard().write_text(&text);
-    crate::paste::simulate_paste(&app).ok();
-
-    let _ = app.emit("history-updated", ());
-
-    Ok(text)
 }

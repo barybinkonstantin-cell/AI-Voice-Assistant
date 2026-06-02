@@ -1472,7 +1472,7 @@ git commit -m "feat: add processing mode setting"
 - Modify: `src/types.ts`
 - Modify: `src/App.tsx`
 
-- [ ] **Step 1: Replace migrations**
+- [x] **Step 1: Replace migrations**
 
 In `src-tauri/src/history.rs`, use a migration that creates:
 
@@ -1491,7 +1491,9 @@ static MIGRATIONS: &[M] = &[
 ];
 ```
 
-- [ ] **Step 2: Replace `HistoryEntry`**
+Implementation note: kept the old migrations and added a new migration that rebuilds the table without `audio_path` and renames `model` to `transcription_model`. This preserves existing local history instead of breaking already migrated databases.
+
+- [x] **Step 2: Replace `HistoryEntry`**
 
 Use:
 
@@ -1507,7 +1509,7 @@ pub struct HistoryEntry {
 }
 ```
 
-- [ ] **Step 3: Update SQL queries**
+- [x] **Step 3: Update SQL queries**
 
 Use fields:
 
@@ -1522,7 +1524,7 @@ INSERT INTO transcriptions (text, transcription_model, processing_mode, timestam
 VALUES (?1, ?2, ?3, ?4, ?5)
 ```
 
-- [ ] **Step 4: Remove audio deletion from history delete**
+- [x] **Step 4: Remove audio deletion from history delete**
 
 `delete_entry` should only run:
 
@@ -1530,7 +1532,7 @@ VALUES (?1, ?2, ?3, ?4, ?5)
 conn.execute("DELETE FROM transcriptions WHERE id = ?1", [id])?;
 ```
 
-- [ ] **Step 5: Remove retry UI**
+- [x] **Step 5: Remove retry UI**
 
 In `src/App.tsx`, remove:
 
@@ -1541,7 +1543,7 @@ const retryEntry = async (id: number) => { ... };
 
 Remove retry button from history row.
 
-- [ ] **Step 6: Build**
+- [x] **Step 6: Build**
 
 Run:
 
@@ -1558,7 +1560,7 @@ Expected:
 History compiles without audio_path/retry
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run:
 
@@ -1574,7 +1576,7 @@ git commit -m "refactor: store history without audio files"
 - Modify: `src-tauri/src/commands.rs`
 - Modify: `src-tauri/src/lib.rs`
 
-- [ ] **Step 1: Remove command handler**
+- [x] **Step 1: Remove command handler**
 
 In `src-tauri/src/commands.rs`, remove:
 
@@ -1582,7 +1584,7 @@ In `src-tauri/src/commands.rs`, remove:
 retry_transcription
 ```
 
-- [ ] **Step 2: Remove invoke registration**
+- [x] **Step 2: Remove invoke registration**
 
 In `src-tauri/src/lib.rs`, remove:
 
@@ -1590,7 +1592,7 @@ In `src-tauri/src/lib.rs`, remove:
 commands::retry_transcription,
 ```
 
-- [ ] **Step 3: Build**
+- [x] **Step 3: Build**
 
 Run:
 
@@ -1606,7 +1608,7 @@ Expected:
 No retry_transcription references remain
 ```
 
-- [ ] **Step 4: Verify no references**
+- [x] **Step 4: Verify no references**
 
 Run:
 
@@ -1620,7 +1622,9 @@ Expected:
 No matches
 ```
 
-- [ ] **Step 5: Commit**
+Implementation note: no working-code references remain. The only remaining `audio_path` strings are in the legacy migration/test that preserve old local history during migration.
+
+- [x] **Step 5: Commit**
 
 Run:
 
@@ -1640,7 +1644,7 @@ git commit -m "refactor: remove retry transcription command"
 - Modify: `src-tauri/src/lib.rs`
 - Modify: `src-tauri/src/history.rs`
 
-- [ ] **Step 1: Remove persistent audio directory use**
+- [x] **Step 1: Remove persistent audio directory use**
 
 In `stop_and_transcribe`, remove:
 
@@ -1652,11 +1656,11 @@ std::fs::write(&audio_path, &wav_data)
 let audio_path_str = audio_path.to_string_lossy().to_string();
 ```
 
-- [ ] **Step 2: Keep audio in memory**
+- [x] **Step 2: Keep audio in memory**
 
 Use `wav_data` directly for OpenAI request.
 
-- [ ] **Step 3: Remove `audio_dir` setup from history**
+- [x] **Step 3: Remove `audio_dir` setup from history**
 
 In `HistoryManager::new`, remove creation of:
 
@@ -1671,7 +1675,7 @@ Remove method:
 pub fn audio_dir(&self) -> PathBuf
 ```
 
-- [ ] **Step 4: Build**
+- [x] **Step 4: Build**
 
 Run:
 
@@ -1687,7 +1691,7 @@ Expected:
 No audio_dir/audio_path references remain
 ```
 
-- [ ] **Step 5: Verify no audio path references**
+- [x] **Step 5: Verify no audio path references**
 
 Run:
 
@@ -1701,7 +1705,9 @@ Expected:
 No matches
 ```
 
-- [ ] **Step 6: Commit**
+Implementation note: no persistent audio references remain. `audio_path` appears only in migration compatibility code and its test.
+
+- [x] **Step 6: Commit**
 
 Run:
 
@@ -1721,7 +1727,7 @@ git commit -m "refactor: keep recorded audio in memory only"
 - Modify: `src-tauri/src/lib.rs`
 - Modify: `src/App.tsx`
 
-- [ ] **Step 1: Emit `paste-failed` from Rust**
+- [x] **Step 1: Emit `paste-failed` from Rust**
 
 In paste thread inside `src-tauri/src/lib.rs`, ensure failed paste emits:
 
@@ -1732,7 +1738,7 @@ if let Err(e) = paste::simulate_paste(&paste_handle) {
 }
 ```
 
-- [ ] **Step 2: Add UI state**
+- [x] **Step 2: Add UI state**
 
 In `src/App.tsx`, add:
 
@@ -1740,7 +1746,7 @@ In `src/App.tsx`, add:
 const [pasteFallbackMsg, setPasteFallbackMsg] = useState<string | null>(null);
 ```
 
-- [ ] **Step 3: Listen for event**
+- [x] **Step 3: Listen for event**
 
 In startup `useEffect`, add:
 
@@ -1757,7 +1763,7 @@ Cleanup:
 unlistenPasteFailed.then((f) => f());
 ```
 
-- [ ] **Step 4: Render message**
+- [x] **Step 4: Render message**
 
 Near the existing error banner, render:
 
@@ -1769,7 +1775,7 @@ Near the existing error banner, render:
 )}
 ```
 
-- [ ] **Step 5: Build**
+- [x] **Step 5: Build**
 
 Run:
 
@@ -1786,7 +1792,7 @@ Expected:
 Paste fallback event compiles
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Run:
 
@@ -1801,7 +1807,7 @@ git commit -m "feat: notify when auto paste fails"
 
 - Modify only if a bad reference is found.
 
-- [ ] **Step 1: Search for Enter simulation**
+- [x] **Step 1: Search for Enter simulation**
 
 Run:
 
@@ -1815,7 +1821,7 @@ Expected:
 No code simulates Enter after paste
 ```
 
-- [ ] **Step 2: If Enter simulation exists, remove it**
+- [x] **Step 2: If Enter simulation exists, remove it**
 
 Only paste shortcut should remain:
 
@@ -1824,7 +1830,7 @@ Cmd+V on macOS
 Ctrl+V on Windows
 ```
 
-- [ ] **Step 3: Build**
+- [x] **Step 3: Build**
 
 Run:
 
@@ -1841,7 +1847,7 @@ Expected:
 Build succeeds
 ```
 
-- [ ] **Step 4: Commit if changed**
+- [x] **Step 4: Commit if changed**
 
 Run:
 
@@ -1863,7 +1869,7 @@ If no files changed, do not commit.
 - Modify: `src/App.tsx`
 - Modify: `src/App.css`
 
-- [ ] **Step 1: Onboarding sections**
+- [x] **Step 1: Onboarding sections**
 
 Onboarding should show these sections:
 
@@ -1876,7 +1882,7 @@ Onboarding should show these sections:
 6. Text mode
 ```
 
-- [ ] **Step 2: Settings sections**
+- [x] **Step 2: Settings sections**
 
 Settings should show:
 
@@ -1890,7 +1896,7 @@ Sound effects, if kept
 Permissions
 ```
 
-- [ ] **Step 3: Remove old provider text**
+- [x] **Step 3: Remove old provider text**
 
 Run:
 
@@ -1904,7 +1910,9 @@ Expected:
 No product/UI references remain, except historical notes if explicitly kept outside app code
 ```
 
-- [ ] **Step 4: Build**
+Implementation note: `src` and `src-tauri/src` are clean. Historical references remain in docs/reports and the implementation plan as context for previous refactors.
+
+- [x] **Step 4: Build**
 
 Run:
 
@@ -1918,7 +1926,7 @@ Expected:
 Frontend build succeeds
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run:
 

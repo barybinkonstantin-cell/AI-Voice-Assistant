@@ -270,7 +270,7 @@ fn build_stream<T: Sample + cpal::SizedSample + Send + 'static>(
 
 const TARGET_SAMPLE_RATE: u32 = 16000;
 
-/// Downsample audio to 16kHz (native rate for both Whisper and Gemini).
+/// Downsample audio to 16kHz for compact speech-to-text input.
 /// Uses linear interpolation, which is sufficient for speech-to-text input.
 pub fn downsample_audio(audio: RecordedAudio) -> RecordedAudio {
     if audio.sample_rate <= TARGET_SAMPLE_RATE {

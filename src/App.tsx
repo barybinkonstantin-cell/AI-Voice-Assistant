@@ -113,7 +113,7 @@ function ProcessingModeSelect({
 }) {
   return (
     <div>
-      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Text Processing</label>
+      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Text mode</label>
       <select
         value={settings.processing_mode}
         onChange={(e) => onChange(e.target.value as AppSettings["processing_mode"])}
@@ -126,6 +126,40 @@ function ProcessingModeSelect({
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+function MicrophoneSelect({
+  settings,
+  microphones,
+  microphonesError,
+  onChange,
+}: {
+  settings: AppSettings;
+  microphones: MicrophoneDevice[];
+  microphonesError: string | null;
+  onChange: (selectedMicrophone: string | null) => void;
+}) {
+  return (
+    <div>
+      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Microphone</label>
+      <select
+        value={settings.selected_microphone ?? ""}
+        onChange={(e) => onChange(e.target.value || null)}
+        className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+        style={fieldStyle}
+      >
+        <option value="">System default microphone</option>
+        {microphones.map((mic) => (
+          <option key={mic.id} value={mic.id}>
+            {mic.name}{mic.is_default ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+      {microphonesError && (
+        <p className="text-xs mt-1" style={{ color: "#ff453a" }}>{microphonesError}</p>
+      )}
     </div>
   );
 }
@@ -254,6 +288,7 @@ function App() {
   const [microphonesError, setMicrophonesError] = useState<string | null>(null);
   const [accessibilityOk, setAccessibilityOk] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pasteFallbackMsg, setPasteFallbackMsg] = useState<string | null>(null);
   const [apiKeyStatus, setApiKeyStatus] = useState<"untested" | "testing" | "ok" | "error">("untested");
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
 
@@ -317,9 +352,14 @@ function App() {
       setErrorMsg(e.payload);
       setTimeout(() => setErrorMsg(null), 5000);
     });
+    const unlistenPasteFailed = listen("paste-failed", () => {
+      setPasteFallbackMsg("Текст скопирован в буфер обмена. Вставьте его вручную.");
+      setTimeout(() => setPasteFallbackMsg(null), 5000);
+    });
     return () => {
       unlisten1.then((f) => f());
       unlisten2.then((f) => f());
+      unlistenPasteFailed.then((f) => f());
     };
   }, [loadHistory, loadSettings, loadMicrophones, checkPermissions]);
 
@@ -419,6 +459,9 @@ function App() {
   // Onboarding
   if (view === "onboarding" && settings) {
     const canProceed = apiKeyStatus === "ok" && microphoneOk && (isMac ? accessibilityOk : true);
+    const microphoneSelectionStep = isMac ? 4 : 3;
+    const shortcutStep = isMac ? 5 : 4;
+    const textModeStep = isMac ? 6 : 5;
     return (
       <div className="p-6 max-w-md mx-auto">
         <div className="flex flex-col items-center mb-6">
@@ -430,11 +473,11 @@ function App() {
         </div>
 
         <div className="space-y-5">
-          {/* Step 1: Speech Provider */}
+          {/* Step 1: OpenAI API key */}
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>1</span>
-              <span className="text-sm font-medium">Speech Provider</span>
+              <span className="text-sm font-medium">OpenAI API key</span>
               {apiKeyStatus === "ok" && <span style={{ color: "#34c759" }}>&#10003;</span>}
             </div>
             <ConnectionSettings
@@ -445,17 +488,9 @@ function App() {
               apiKeyError={apiKeyError}
               primaryTestButton
             />
-            <div className="mt-3">
-              <ProcessingModeSelect
-                settings={settings}
-                onChange={(processingMode) =>
-                  setSettings({ ...settings, processing_mode: processingMode })
-                }
-              />
-            </div>
           </div>
 
-          {/* Step 2: Microphone (required) */}
+          {/* Step 2: Microphone permission */}
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>2</span>
@@ -476,31 +511,48 @@ function App() {
             <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Required for voice recording.</p>
           </div>
 
-          {/* Step 3: Accessibility */}
+          {isMac && (
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>3</span>
+                <span className="text-sm font-medium">Accessibility permission</span>
+                {accessibilityOk && <span style={{ color: "#34c759" }}>&#10003;</span>}
+              </div>
+              {accessibilityOk ? (
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
+              ) : (
+                <button
+                  onClick={handleEnableAccessibility}
+                  className="w-full px-3 py-2 rounded-lg text-sm font-medium"
+                  style={{ background: "var(--accent)", color: "white" }}
+                >
+                  Allow Accessibility
+                </button>
+              )}
+              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Required on macOS for auto-paste and keyboard shortcut.</p>
+            </div>
+          )}
+
+          {/* Step 4: Microphone selection */}
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>3</span>
-              <span className="text-sm font-medium">Accessibility</span>
-              {accessibilityOk && <span style={{ color: "#34c759" }}>&#10003;</span>}
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>{microphoneSelectionStep}</span>
+              <span className="text-sm font-medium">Microphone selection</span>
             </div>
-            {accessibilityOk ? (
-              <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
-            ) : (
-              <button
-                onClick={handleEnableAccessibility}
-                className="w-full px-3 py-2 rounded-lg text-sm font-medium"
-                style={{ background: "var(--accent)", color: "white" }}
-              >
-                Allow Accessibility
-              </button>
-            )}
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Required for auto-paste and keyboard shortcut.</p>
+            <MicrophoneSelect
+              settings={settings}
+              microphones={microphones}
+              microphonesError={microphonesError}
+              onChange={(selectedMicrophone) =>
+                setSettings({ ...settings, selected_microphone: selectedMicrophone })
+              }
+            />
           </div>
 
-          {/* Step 4: Shortcut */}
+          {/* Step 5: Shortcut */}
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>4</span>
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>{shortcutStep}</span>
               <span className="text-sm font-medium">Shortcut</span>
             </div>
             <p className="text-xs mb-1.5" style={{ color: "var(--text-secondary)" }}>
@@ -508,6 +560,20 @@ function App() {
             </p>
             <ShortcutInput shortcut={settings.shortcut} onCapture={(s) => setSettings({ ...settings, shortcut: s })} />
             <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Optionally set a custom shortcut above.</p>
+          </div>
+
+          {/* Step 6: Text mode */}
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>{textModeStep}</span>
+              <span className="text-sm font-medium">Text mode</span>
+            </div>
+            <ProcessingModeSelect
+              settings={settings}
+              onChange={(processingMode) =>
+                setSettings({ ...settings, processing_mode: processingMode })
+              }
+            />
           </div>
         </div>
 
@@ -539,34 +605,24 @@ function App() {
           <button onClick={() => { saveSettings(); setView("history"); }} className="text-sm" style={{ color: "var(--accent)" }}>Done</button>
         </div>
         <div className="space-y-4">
-          <ConnectionSettings
+          <div>
+            <div className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>OpenAI API key</div>
+            <ConnectionSettings
+              settings={settings}
+              onChange={updateConnectionSettings}
+              onTest={testConnection}
+              apiKeyStatus={apiKeyStatus}
+              apiKeyError={apiKeyError}
+            />
+          </div>
+          <MicrophoneSelect
             settings={settings}
-            onChange={updateConnectionSettings}
-            onTest={testConnection}
-            apiKeyStatus={apiKeyStatus}
-            apiKeyError={apiKeyError}
-          />
-          <ProcessingModeSelect
-            settings={settings}
-            onChange={(processingMode) =>
-              setSettings({ ...settings, processing_mode: processingMode })
+            microphones={microphones}
+            microphonesError={microphonesError}
+            onChange={(selectedMicrophone) =>
+              setSettings({ ...settings, selected_microphone: selectedMicrophone })
             }
           />
-          <div>
-            <div className="flex items-center justify-between">
-              <label className="block text-xs" style={{ color: "var(--text-secondary)" }}>Sound Effects</label>
-              <button
-                onClick={() => setSettings({ ...settings, sound_enabled: !settings.sound_enabled })}
-                className="relative w-10 h-5 rounded-full transition-colors"
-                style={{ background: settings.sound_enabled ? "var(--accent)" : "var(--border)" }}
-              >
-                <span
-                  className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform"
-                  style={{ left: settings.sound_enabled ? "calc(100% - 18px)" : "2px" }}
-                />
-              </button>
-            </div>
-          </div>
           <div>
             <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Shortcut</label>
             <p className="text-xs mb-1.5" style={{ color: "var(--text-secondary)" }}>
@@ -583,50 +639,49 @@ function App() {
               </button>
             )}
           </div>
+          <ProcessingModeSelect
+            settings={settings}
+            onChange={(processingMode) =>
+              setSettings({ ...settings, processing_mode: processingMode })
+            }
+          />
           <div>
-            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Microphone</label>
-            <select
-              value={settings.selected_microphone ?? ""}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  selected_microphone: e.target.value || null,
-                })
-              }
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none mb-2"
-              style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text)" }}
-            >
-              <option value="">System default microphone</option>
-              {microphones.map((mic) => (
-                <option key={mic.id} value={mic.id}>
-                  {mic.name}{mic.is_default ? " (default)" : ""}
-                </option>
-              ))}
-            </select>
-            {microphonesError && (
-              <p className="text-xs mb-2" style={{ color: "#ff453a" }}>{microphonesError}</p>
-            )}
-            {microphoneOk ? (
-              <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
-            ) : (
+            <div className="flex items-center justify-between">
+              <label className="block text-xs" style={{ color: "var(--text-secondary)" }}>Sound effects</label>
               <button
-                onClick={handleEnableMicrophone}
-                className="w-full px-3 py-2 rounded-lg text-sm font-medium"
-                style={{ background: "var(--accent)", color: "white" }}
+                onClick={() => setSettings({ ...settings, sound_enabled: !settings.sound_enabled })}
+                className="relative w-10 h-5 rounded-full transition-colors"
+                style={{ background: settings.sound_enabled ? "var(--accent)" : "var(--border)" }}
               >
-                Enable Microphone
+                <span
+                  className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform"
+                  style={{ left: settings.sound_enabled ? "calc(100% - 18px)" : "2px" }}
+                />
               </button>
-            )}
+            </div>
           </div>
           <div>
-            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Accessibility</label>
-            {accessibilityOk ? (
-              <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
-            ) : (
-              <button onClick={handleEnableAccessibility} className="w-full px-3 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--accent)", color: "white" }}>
-                Allow Accessibility
-              </button>
-            )}
+            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Permissions</label>
+            <div className="space-y-2">
+              {microphoneOk ? (
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Microphone enabled</div>
+              ) : (
+                <button
+                  onClick={handleEnableMicrophone}
+                  className="w-full px-3 py-2 rounded-lg text-sm font-medium"
+                  style={{ background: "var(--accent)", color: "white" }}
+                >
+                  Enable Microphone
+                </button>
+              )}
+              {isMac && (accessibilityOk ? (
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Accessibility enabled</div>
+              ) : (
+                <button onClick={handleEnableAccessibility} className="w-full px-3 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--accent)", color: "white" }}>
+                  Allow Accessibility
+                </button>
+              ))}
+            </div>
           </div>
           <p className="text-center text-xs pt-2" style={{ color: "var(--text-secondary)", opacity: 0.5 }}>v{__APP_VERSION__}</p>
         </div>
@@ -649,6 +704,11 @@ function App() {
       {errorMsg && (
         <div className="mb-3 px-3 py-2 rounded-lg text-xs" style={{ background: "#ff453a20", border: "1px solid #ff453a40", color: "#ff453a" }}>
           Transcription failed: {errorMsg}
+        </div>
+      )}
+      {pasteFallbackMsg && (
+        <div className="mb-3 px-3 py-2 rounded-lg text-xs" style={{ background: "#34c75920", border: "1px solid #34c75940", color: "#34c759" }}>
+          {pasteFallbackMsg}
         </div>
       )}
 

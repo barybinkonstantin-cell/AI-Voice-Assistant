@@ -33,6 +33,10 @@ const OVERLAY_HEIGHT: f64 = 48.0;
 const OVERLAY_BOTTOM_OFFSET: f64 = 80.0;
 const PASTE_DELAY_MS: u64 = 350;
 
+fn paste_failed_event_name() -> &'static str {
+    "paste-failed"
+}
+
 /// Returns (x, y, width, height) of the screen containing the cursor,
 /// in logical coordinates with top-left origin.
 pub fn cursor_screen_bounds(app_handle: &tauri::AppHandle) -> (f64, f64, f64, f64) {
@@ -170,7 +174,6 @@ pub fn run() {
             commands::list_microphones,
             commands::initialize_enigo,
             commands::validate_api_key,
-            commands::retry_transcription,
             commands::save_overlay_position,
             commands::pause_shortcut,
             commands::resume_shortcut,
@@ -197,7 +200,7 @@ pub fn run() {
             // Create main window
             let _main_window =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("NanoWhisper")
+                    .title("Voice Dictation Assistant")
                     .inner_size(420.0, 680.0)
                     .min_inner_size(380.0, 400.0)
                     .resizable(true)
@@ -209,7 +212,7 @@ pub fn run() {
             let show_i = tauri::menu::MenuItem::with_id(
                 app,
                 "show",
-                "Show NanoWhisper",
+                "Show Voice Dictation Assistant",
                 true,
                 None::<&str>,
             )?;
@@ -494,7 +497,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let sample_count = audio.samples.len();
     let sample_rate = audio.sample_rate;
 
-    // Downsample to 16kHz — native rate for both Whisper and Gemini,
+    // Downsample to 16kHz for compact speech-to-text input,
     // reduces WAV size ~3x with zero quality loss for transcription.
     let audio = downsample_audio(audio);
 
@@ -507,17 +510,6 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
         }
     };
     log::info!("WAV size: {} bytes", wav_data.len());
-
-    // Save WAV file to ~/.nanowhisper/audio/
-    let timestamp = chrono::Utc::now().format("%Y%m%d_%H%M%S%.3f").to_string();
-    let audio_filename = format!("{}.wav", timestamp);
-    let audio_path = history.audio_dir().join(&audio_filename);
-    if let Err(e) = std::fs::write(&audio_path, &wav_data) {
-        log::error!("Failed to save audio file: {}", e);
-    } else {
-        log::info!("Audio saved: {}", audio_path.display());
-    }
-    let audio_path_str = audio_path.to_string_lossy().to_string();
 
     let settings = settings::get_settings();
     let processing_mode = text_processing::ProcessingMode::from_settings(&settings.processing_mode);
@@ -550,7 +542,6 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
                 &settings.model,
                 &processing_mode_value,
                 duration_ms,
-                Some(&audio_path_str),
             );
             let _ = app_handle.emit("transcription-error", message);
             close_overlay(app_handle);
@@ -605,30 +596,21 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
                     std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
                     if let Err(e) = paste::simulate_paste(&paste_handle) {
                         log::error!("Paste failed: {}", e);
+                        let _ = paste_handle.emit(paste_failed_event_name(), ());
                     }
                 });
 
                 // Save to history
-                let _ = history.add_entry(
-                    &final_text,
-                    &model,
-                    processing_mode.as_str(),
-                    duration_ms,
-                    Some(&audio_path_str),
-                );
+                let _ =
+                    history.add_entry(&final_text, &model, processing_mode.as_str(), duration_ms);
             }
             Err(e) => {
                 log::error!("Transcription failed: {}", e);
 
                 // Save failed entry to history so user can retry
                 let error_text = format!("[Error: {}]", e);
-                let _ = history.add_entry(
-                    &error_text,
-                    &model,
-                    processing_mode.as_str(),
-                    duration_ms,
-                    Some(&audio_path_str),
-                );
+                let _ =
+                    history.add_entry(&error_text, &model, processing_mode.as_str(), duration_ms);
 
                 let _ = handle.emit("transcription-error", e.to_string());
             }
@@ -653,5 +635,15 @@ fn cancel_recording(app_handle: &tauri::AppHandle) {
 fn close_overlay(app_handle: &tauri::AppHandle) {
     if let Some(w) = app_handle.get_webview_window("overlay") {
         let _ = w.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exposes_paste_failed_event_name() {
+        assert_eq!(paste_failed_event_name(), "paste-failed");
     }
 }
