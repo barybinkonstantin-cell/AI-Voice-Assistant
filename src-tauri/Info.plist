@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Voice Dictation Assistant needs microphone access to record audio for transcription</string>
+    <string>Голосовой клавиатуре нужен доступ к микрофону, чтобы записывать речь для распознавания</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Voice Dictation Assistant needs accessibility access to paste transcribed text into your active application</string>
+    <string>Голосовой клавиатуре нужен универсальный доступ, чтобы вставлять распознанный текст в активное приложение</string>
 </dict>
 </plist>

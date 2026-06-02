@@ -9,7 +9,7 @@ pub async fn validate_api_key(
     base_url: &str,
 ) -> Result<()> {
     if model.trim().is_empty() {
-        anyhow::bail!("Model is required");
+        anyhow::bail!("Модель не указана");
     }
 
     let wav = generate_silent_wav();
@@ -26,10 +26,10 @@ pub async fn validate_api_key(
         .multipart(form)
         .send()
         .await
-        .context("Network error")?;
+        .context("Ошибка сети")?;
 
     if resp.status() == 401 {
-        anyhow::bail!("Invalid API key");
+        anyhow::bail!("Неверный ключ OpenAI API");
     }
     if !resp.status().is_success() {
         let body = resp.text().await.unwrap_or_default();
@@ -71,7 +71,7 @@ pub async fn transcribe_audio(
     language: Option<&str>,
 ) -> Result<String> {
     if model.trim().is_empty() {
-        anyhow::bail!("Model is required");
+        anyhow::bail!("Модель не указана");
     }
 
     let file_part = multipart::Part::bytes(wav_data)
@@ -99,18 +99,21 @@ pub async fn transcribe_audio(
         .multipart(form)
         .send()
         .await
-        .context("Failed to send transcription request")?;
+        .context("Не удалось отправить аудио на распознавание")?;
 
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("API error {}: {}", status, body);
+        anyhow::bail!("Ошибка API {}: {}", status, body);
     }
 
-    let json: serde_json::Value = resp.json().await.context("Failed to parse API response")?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .context("Не удалось прочитать ответ API")?;
     let text = json["text"]
         .as_str()
-        .context("Missing 'text' field in response")?
+        .context("В ответе API нет поля 'text'")?
         .to_string();
 
     Ok(text)
@@ -119,7 +122,7 @@ pub async fn transcribe_audio(
 fn openai_transcription_url(base_url: &str) -> Result<String> {
     let trimmed = base_url.trim();
     if trimmed.is_empty() {
-        anyhow::bail!("Base URL is required");
+        anyhow::bail!("Base URL не указан");
     }
 
     let base = trimmed.trim_end_matches('/');
@@ -129,10 +132,10 @@ fn openai_transcription_url(base_url: &str) -> Result<String> {
         format!("{}/audio/transcriptions", base)
     };
 
-    let parsed = reqwest::Url::parse(&url).context("Invalid OpenAI Base URL")?;
+    let parsed = reqwest::Url::parse(&url).context("Некорректный OpenAI Base URL")?;
     match parsed.scheme() {
         "http" | "https" => Ok(parsed.to_string()),
-        scheme => anyhow::bail!("Unsupported Base URL scheme: {}", scheme),
+        scheme => anyhow::bail!("Неподдерживаемая схема Base URL: {}", scheme),
     }
 }
 
@@ -156,7 +159,7 @@ mod tests {
     #[test]
     fn rejects_empty_base_url() {
         let err = openai_transcription_url("  ").unwrap_err().to_string();
-        assert!(err.contains("Base URL is required"));
+        assert!(err.contains("Base URL не указан"));
     }
 
     #[test]
@@ -164,6 +167,6 @@ mod tests {
         let err = openai_transcription_url("socks5://127.0.0.1:1080")
             .unwrap_err()
             .to_string();
-        assert!(err.contains("Unsupported Base URL scheme"));
+        assert!(err.contains("Неподдерживаемая схема Base URL"));
     }
 }

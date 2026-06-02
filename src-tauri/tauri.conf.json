@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Voice Dictation Assistant",
+  "productName": "Голосовая клавиатура",
   "version": "0.1.29",
   "identifier": "com.voice-dictation-assistant.app",
   "build": {

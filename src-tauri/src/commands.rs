@@ -68,7 +68,7 @@ pub fn list_microphones() -> Result<Vec<crate::recorder::MicrophoneDevice>, Stri
 pub async fn validate_api_key(settings: AppSettings) -> Result<(), String> {
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {
-        return Err("API key not configured".into());
+        return Err("Ключ OpenAI API не указан".into());
     }
 
     let client = crate::http::client_for_settings(&settings).map_err(|e| e.to_string())?;
@@ -112,7 +112,7 @@ pub fn save_overlay_position(app: AppHandle, x: f64, y: f64) {
 #[tauri::command]
 pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
     if !crate::paste::is_accessibility_trusted() {
-        return Err("Accessibility not granted".into());
+        return Err("Разрешение универсального доступа не выдано".into());
     }
     if app.try_state::<EnigoState>().is_some() {
         return Ok(());

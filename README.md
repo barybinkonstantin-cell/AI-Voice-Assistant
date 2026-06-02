@@ -1,4 +1,4 @@
-# Voice Dictation Assistant
+# Голосовая клавиатура
 
 Небольшое desktop-приложение для голосовой диктовки на macOS и Windows.
 

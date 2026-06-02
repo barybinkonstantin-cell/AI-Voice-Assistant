@@ -635,3 +635,35 @@ cd src-tauri && cargo build
 
 - Paste fallback manual test на macOS.
 - Windows manual test.
+
+## 2026-06-02 - UI Russian localization
+
+### Что сделано
+
+- Пользовательское название приложения изменено на `Голосовая клавиатура`.
+- Основные строки интерфейса переведены на русский язык.
+- Пункты menu bar/tray и macOS permission-тексты переведены на русский.
+- Кнопка настроек увеличена до удобной области клика.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && cargo fmt -- --check
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `npm run build`: успешно.
+- `cargo fmt -- --check`: успешно.
+- `cargo test`: успешно, 14 тестов пройдены.
+- `cargo build`: успешно.
+- `npm run tauri dev`: успешно, Vite поднялся на `http://localhost:1420/`, Tauri binary запустился.
+
+### Что ещё открыто
+
+- Ручной визуальный просмотр обновлённого интерфейса пользователем.
+- Paste fallback manual test на macOS.
+- Windows manual test.

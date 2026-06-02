@@ -75,6 +75,22 @@ select {
   padding-right: 28px !important;
 }
 
+.settings-button {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 24px;
+  line-height: 1;
+  background: transparent;
+}
+
+.settings-button:hover {
+  background: var(--border);
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

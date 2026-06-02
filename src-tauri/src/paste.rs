@@ -11,7 +11,7 @@ pub struct EnigoState(pub Mutex<Enigo>);
 impl EnigoState {
     pub fn new() -> Result<Self, String> {
         let enigo = Enigo::new(&Settings::default())
-            .map_err(|e| format!("Failed to initialize Enigo: {}", e))?;
+            .map_err(|e| format!("Не удалось инициализировать Enigo: {}", e))?;
         Ok(Self(Mutex::new(enigo)))
     }
 }
@@ -77,7 +77,7 @@ pub fn simulate_paste(app_handle: &AppHandle) -> Result<(), String> {
     {
         let _ = app_handle;
         if !is_accessibility_trusted() {
-            return Err("Accessibility not granted".into());
+            return Err("Разрешение универсального доступа не выдано".into());
         }
         macos_simulate_paste_native()?;
         log::info!("Paste simulated");
@@ -89,7 +89,7 @@ pub fn simulate_paste(app_handle: &AppHandle) -> Result<(), String> {
         // Auto-initialize if not yet done but accessibility is granted
         if app_handle.try_state::<EnigoState>().is_none() {
             if !is_accessibility_trusted() {
-                return Err("Accessibility not granted".into());
+                return Err("Разрешение универсального доступа не выдано".into());
             }
             let state = EnigoState::new()?;
             app_handle.manage(state);
@@ -98,25 +98,25 @@ pub fn simulate_paste(app_handle: &AppHandle) -> Result<(), String> {
 
         let enigo_state = app_handle
             .try_state::<EnigoState>()
-            .ok_or("Enigo not initialized")?;
+            .ok_or("Enigo не инициализирован")?;
         let mut enigo = enigo_state
             .0
             .lock()
-            .map_err(|e| format!("Failed to lock Enigo: {}", e))?;
+            .map_err(|e| format!("Не удалось заблокировать Enigo: {}", e))?;
 
         let (modifier, v_key) = paste_shortcut_keys();
 
         enigo
             .key(modifier, Direction::Press)
-            .map_err(|e| format!("Failed to press modifier: {}", e))?;
+            .map_err(|e| format!("Не удалось нажать модификатор: {}", e))?;
         std::thread::sleep(std::time::Duration::from_millis(20));
         enigo
             .key(v_key, Direction::Click)
-            .map_err(|e| format!("Failed to click V: {}", e))?;
+            .map_err(|e| format!("Не удалось нажать V: {}", e))?;
         std::thread::sleep(std::time::Duration::from_millis(20));
         enigo
             .key(modifier, Direction::Release)
-            .map_err(|e| format!("Failed to release modifier: {}", e))?;
+            .map_err(|e| format!("Не удалось отпустить модификатор: {}", e))?;
 
         log::info!("Paste simulated");
         Ok(())

@@ -200,7 +200,7 @@ pub fn run() {
             // Create main window
             let _main_window =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Voice Dictation Assistant")
+                    .title("Голосовая клавиатура")
                     .inner_size(420.0, 680.0)
                     .min_inner_size(380.0, 400.0)
                     .resizable(true)
@@ -212,11 +212,11 @@ pub fn run() {
             let show_i = tauri::menu::MenuItem::with_id(
                 app,
                 "show",
-                "Show Voice Dictation Assistant",
+                "Показать голосовую клавиатуру",
                 true,
                 None::<&str>,
             )?;
-            let quit_i = tauri::menu::MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let quit_i = tauri::menu::MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
             let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
             let menu = tauri::menu::Menu::with_items(app, &[&show_i, &separator, &quit_i])?;
 
@@ -601,7 +601,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let processing_mode_value = processing_mode.as_str().to_string();
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {
-        log::error!("API key not configured!");
+        log::error!("Ключ OpenAI API не указан");
         close_overlay(app_handle);
         if let Some(w) = app_handle.get_webview_window("main") {
             let _ = w.show();

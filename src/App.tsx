@@ -7,10 +7,11 @@ import logoUrl from "./assets/logo.png";
 
 type View = "onboarding" | "history" | "settings";
 
+const APP_NAME = "Голосовая клавиатура";
 const isMac = navigator.userAgent.includes("Mac");
 const modKey = isMac ? "⌘" : "Ctrl";
 
-const defaultHotkey = isMac ? "Right ⌘" : "Right Ctrl";
+const defaultHotkey = isMac ? "Правый ⌘" : "Правый Ctrl";
 
 const OPENAI_MODELS = [
   { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe" },
@@ -57,7 +58,7 @@ function ConnectionSettings({
   return (
     <div className="space-y-3">
       <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>OpenAI API Key</label>
+        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Ключ OpenAI API</label>
         <input
           type="password"
           value={key}
@@ -69,7 +70,7 @@ function ConnectionSettings({
       </div>
 
       <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Model</label>
+        <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Модель</label>
         <select
           value={settings.model}
           onChange={(e) => onChange({ model: e.target.value })}
@@ -95,7 +96,7 @@ function ConnectionSettings({
           opacity: !testable || apiKeyStatus === "testing" ? 0.5 : 1,
         }}
       >
-        {apiKeyStatus === "testing" ? "Testing..." : apiKeyStatus === "ok" ? "Connected" : "Test Connection"}
+        {apiKeyStatus === "testing" ? "Проверяем..." : apiKeyStatus === "ok" ? "Подключено" : "Проверить подключение"}
       </button>
       {apiKeyStatus === "error" && apiKeyError && (
         <p className="text-xs" style={{ color: "#ff453a" }}>{apiKeyError}</p>
@@ -113,7 +114,7 @@ function ProcessingModeSelect({
 }) {
   return (
     <div>
-      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Text mode</label>
+      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Режим текста</label>
       <select
         value={settings.processing_mode}
         onChange={(e) => onChange(e.target.value as AppSettings["processing_mode"])}
@@ -143,17 +144,17 @@ function MicrophoneSelect({
 }) {
   return (
     <div>
-      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Microphone</label>
+      <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Микрофон</label>
       <select
         value={settings.selected_microphone ?? ""}
         onChange={(e) => onChange(e.target.value || null)}
         className="w-full px-3 py-2 rounded-lg text-sm outline-none"
         style={fieldStyle}
       >
-        <option value="">System default microphone</option>
+        <option value="">Системный микрофон по умолчанию</option>
         {microphones.map((mic) => (
           <option key={mic.id} value={mic.id}>
-            {mic.name}{mic.is_default ? " (default)" : ""}
+            {mic.name}{mic.is_default ? " (по умолчанию)" : ""}
           </option>
         ))}
       </select>
@@ -166,13 +167,28 @@ function MicrophoneSelect({
 
 function displayShortcut(s: string): string {
   if (!s) return defaultHotkey;
-  return s
-    .replace("CmdOrCtrl", modKey)
-    .replace("Cmd", "⌘")
-    .replace("Ctrl", "Ctrl")
-    .replace("Shift", "⇧")
-    .replace("Alt", isMac ? "⌥" : "Alt")
-    .replace(/\+/g, " ");
+  const labels: Record<string, string> = {
+    CmdOrCtrl: modKey,
+    Cmd: "⌘",
+    Ctrl: "Ctrl",
+    Shift: "⇧",
+    Alt: isMac ? "⌥" : "Alt",
+    Space: "Пробел",
+    Tab: "Tab",
+    Enter: "Ввод",
+    Escape: "Esc",
+    Backspace: "Backspace",
+    Delete: "Удалить",
+    Up: "↑",
+    Down: "↓",
+    Left: "←",
+    Right: "→",
+    Home: "Home",
+    End: "End",
+    PageUp: "Page Up",
+    PageDown: "Page Down",
+  };
+  return s.split("+").map((part) => labels[part] ?? part).join(" ");
 }
 
 /** Map KeyboardEvent.code to Tauri shortcut key name */
@@ -230,7 +246,7 @@ function ShortcutInput({ shortcut, onCapture }: { shortcut: string; onCapture: (
     e.stopPropagation();
     if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
     if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-      setError("Shortcut must include a modifier key (Cmd/Ctrl/Alt)");
+      setError("Сочетание должно включать Cmd, Ctrl или Alt");
       return;
     }
     const mainKey = codeToTauriKey(e.code);
@@ -265,7 +281,7 @@ function ShortcutInput({ shortcut, onCapture }: { shortcut: string; onCapture: (
         onKeyDown={handleKeyDown}
       >
         {recording ? (
-          <span style={{ color: "var(--accent)" }}>Press shortcut keys...</span>
+          <span style={{ color: "var(--accent)" }}>Нажмите сочетание клавиш...</span>
         ) : (
           displayShortcut(shortcut)
         )}
@@ -426,19 +442,19 @@ function App() {
     const d = new Date(ts * 1000);
     const now = new Date();
     if (d.toDateString() === now.toDateString()) {
-      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
     }
-    return d.toLocaleDateString([], { month: "short", day: "numeric" }) +
-      " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleDateString("ru-RU", { month: "short", day: "numeric" }) +
+      " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   };
 
   const formatDuration = (ms: number | null) => {
     if (!ms) return "";
     const secs = Math.round(ms / 1000);
-    if (secs < 60) return `${secs}s`;
+    if (secs < 60) return `${secs} с`;
     const mins = Math.floor(secs / 60);
     const remainSecs = secs % 60;
-    return `${mins}m${remainSecs}s`;
+    return `${mins} мин ${remainSecs} с`;
   };
 
   const IconBtn = ({ onClick, title, children, accent }: { onClick: () => void; title: string; children: React.ReactNode; accent?: boolean }) => (
@@ -467,9 +483,9 @@ function App() {
         <div className="flex flex-col items-center mb-6">
           <div className="flex items-center gap-2 mb-1">
             <img src={logoUrl} alt="" width={28} height={28} />
-            <h1 className="text-xl font-semibold">Voice Dictation Assistant</h1>
+            <h1 className="text-xl font-semibold">{APP_NAME}</h1>
           </div>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Speech to text, simply.</p>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Голосовой ввод текста без лишнего.</p>
         </div>
 
         <div className="space-y-5">
@@ -477,7 +493,7 @@ function App() {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>1</span>
-              <span className="text-sm font-medium">OpenAI API key</span>
+              <span className="text-sm font-medium">Ключ OpenAI API</span>
               {apiKeyStatus === "ok" && <span style={{ color: "#34c759" }}>&#10003;</span>}
             </div>
             <ConnectionSettings
@@ -494,42 +510,42 @@ function App() {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>2</span>
-              <span className="text-sm font-medium">Microphone</span>
+              <span className="text-sm font-medium">Микрофон</span>
               {microphoneOk && <span style={{ color: "#34c759" }}>&#10003;</span>}
             </div>
             {microphoneOk ? (
-              <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
+              <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Включено</div>
             ) : (
               <button
                 onClick={handleEnableMicrophone}
                 className="w-full px-3 py-2 rounded-lg text-sm font-medium"
                 style={{ background: "var(--accent)", color: "white" }}
               >
-                Allow Microphone
+                Разрешить микрофон
               </button>
             )}
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Required for voice recording.</p>
+            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Нужно для записи голоса.</p>
           </div>
 
           {isMac && (
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>3</span>
-                <span className="text-sm font-medium">Accessibility permission</span>
+                <span className="text-sm font-medium">Разрешение универсального доступа</span>
                 {accessibilityOk && <span style={{ color: "#34c759" }}>&#10003;</span>}
               </div>
               {accessibilityOk ? (
-                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Включено</div>
               ) : (
                 <button
                   onClick={handleEnableAccessibility}
                   className="w-full px-3 py-2 rounded-lg text-sm font-medium"
                   style={{ background: "var(--accent)", color: "white" }}
                 >
-                  Allow Accessibility
+                  Разрешить универсальный доступ
                 </button>
               )}
-              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Required on macOS for auto-paste and keyboard shortcut.</p>
+              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Нужно на macOS для авто-вставки и горячей клавиши.</p>
             </div>
           )}
 
@@ -537,7 +553,7 @@ function App() {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>{microphoneSelectionStep}</span>
-              <span className="text-sm font-medium">Microphone selection</span>
+              <span className="text-sm font-medium">Выбор микрофона</span>
             </div>
             <MicrophoneSelect
               settings={settings}
@@ -553,20 +569,20 @@ function App() {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>{shortcutStep}</span>
-              <span className="text-sm font-medium">Shortcut</span>
+              <span className="text-sm font-medium">Горячая клавиша</span>
             </div>
             <p className="text-xs mb-1.5" style={{ color: "var(--text-secondary)" }}>
-              Default: {defaultHotkey}. Press to record, again to stop. Escape to cancel.
+              По умолчанию: {defaultHotkey}. Нажмите, чтобы начать запись, и нажмите ещё раз, чтобы остановить. Escape отменяет запись.
             </p>
             <ShortcutInput shortcut={settings.shortcut} onCapture={(s) => setSettings({ ...settings, shortcut: s })} />
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Optionally set a custom shortcut above.</p>
+            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>При желании задайте своё сочетание клавиш.</p>
           </div>
 
           {/* Step 6: Text mode */}
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--border)", color: "var(--text-secondary)" }}>{textModeStep}</span>
-              <span className="text-sm font-medium">Text mode</span>
+              <span className="text-sm font-medium">Режим текста</span>
             </div>
             <ProcessingModeSelect
               settings={settings}
@@ -590,7 +606,7 @@ function App() {
             cursor: canProceed ? "pointer" : "not-allowed",
           }}
         >
-          Get Started
+          Начать пользоваться
         </button>
       </div>
     );
@@ -601,12 +617,12 @@ function App() {
     return (
       <div className="p-4 max-w-md mx-auto">
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-lg font-semibold">Settings</h1>
-          <button onClick={() => { saveSettings(); setView("history"); }} className="text-sm" style={{ color: "var(--accent)" }}>Done</button>
+          <h1 className="text-lg font-semibold">Настройки</h1>
+          <button onClick={() => { saveSettings(); setView("history"); }} className="text-sm" style={{ color: "var(--accent)" }}>Готово</button>
         </div>
         <div className="space-y-4">
           <div>
-            <div className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>OpenAI API key</div>
+            <div className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Ключ OpenAI API</div>
             <ConnectionSettings
               settings={settings}
               onChange={updateConnectionSettings}
@@ -624,9 +640,9 @@ function App() {
             }
           />
           <div>
-            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Shortcut</label>
+            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Горячая клавиша</label>
             <p className="text-xs mb-1.5" style={{ color: "var(--text-secondary)" }}>
-              Default: {defaultHotkey}
+              По умолчанию: {defaultHotkey}
             </p>
             <ShortcutInput shortcut={settings.shortcut} onCapture={(s) => setSettings({ ...settings, shortcut: s })} />
             {settings.shortcut && (
@@ -635,7 +651,7 @@ function App() {
                 className="text-xs mt-1"
                 style={{ color: "var(--accent)" }}
               >
-                Reset to default
+                Вернуть по умолчанию
               </button>
             )}
           </div>
@@ -647,7 +663,7 @@ function App() {
           />
           <div>
             <div className="flex items-center justify-between">
-              <label className="block text-xs" style={{ color: "var(--text-secondary)" }}>Sound effects</label>
+              <label className="block text-xs" style={{ color: "var(--text-secondary)" }}>Звуковые эффекты</label>
               <button
                 onClick={() => setSettings({ ...settings, sound_enabled: !settings.sound_enabled })}
                 className="relative w-10 h-5 rounded-full transition-colors"
@@ -661,24 +677,24 @@ function App() {
             </div>
           </div>
           <div>
-            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Permissions</label>
+            <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Разрешения</label>
             <div className="space-y-2">
               {microphoneOk ? (
-                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Microphone enabled</div>
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Микрофон включён</div>
               ) : (
                 <button
                   onClick={handleEnableMicrophone}
                   className="w-full px-3 py-2 rounded-lg text-sm font-medium"
                   style={{ background: "var(--accent)", color: "white" }}
                 >
-                  Enable Microphone
+                  Включить микрофон
                 </button>
               )}
               {isMac && (accessibilityOk ? (
-                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Accessibility enabled</div>
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Универсальный доступ включён</div>
               ) : (
                 <button onClick={handleEnableAccessibility} className="w-full px-3 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--accent)", color: "white" }}>
-                  Allow Accessibility
+                  Разрешить универсальный доступ
                 </button>
               ))}
             </div>
@@ -695,15 +711,23 @@ function App() {
       <div className="flex items-center justify-between p-4 pb-2" style={{ background: "var(--bg)" }}>
         <div className="flex items-center gap-2">
           <img src={logoUrl} alt="" width={24} height={24} />
-          <h1 className="text-lg font-semibold">Voice Dictation Assistant</h1>
+          <h1 className="text-lg font-semibold">{APP_NAME}</h1>
         </div>
-        <button onClick={() => setView("settings")} className="text-xl px-1" style={{ color: "var(--text-secondary)" }}>&#9881;</button>
+        <button
+          onClick={() => setView("settings")}
+          className="settings-button"
+          title="Настройки"
+          aria-label="Открыть настройки"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          &#9881;
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 pb-4 pt-2">
       {errorMsg && (
         <div className="mb-3 px-3 py-2 rounded-lg text-xs" style={{ background: "#ff453a20", border: "1px solid #ff453a40", color: "#ff453a" }}>
-          Transcription failed: {errorMsg}
+          Ошибка распознавания: {errorMsg}
         </div>
       )}
       {pasteFallbackMsg && (
@@ -714,11 +738,11 @@ function App() {
 
       {history.length === 0 ? (
         <p className="text-center py-8 text-sm" style={{ color: "var(--text-secondary)" }}>
-          No transcriptions yet.
+          История пока пустая.
           <br />
-          Press {displayShortcut(settings?.shortcut || "CmdOrCtrl+Shift+Space")} to start.
+          Нажмите {displayShortcut(settings?.shortcut || "CmdOrCtrl+Shift+Space")}, чтобы начать.
           <br />
-          <span className="text-xs">Press again to stop. Escape to cancel.</span>
+          <span className="text-xs">Нажмите ещё раз, чтобы остановить. Escape отменяет запись.</span>
         </p>
       ) : (
         <div className="space-y-2">
@@ -728,7 +752,7 @@ function App() {
             <div key={entry.id} className="rounded-lg p-3" style={{ background: "var(--card)", border: isFailed ? "1px solid #ff453a40" : "1px solid var(--border)" }}>
               {isFailed ? (
                 <div className="text-xs" style={{ color: "#ff453a" }}>
-                  {entry.text.slice(1, -1)}
+                  Ошибка: {entry.text.slice(8, -1)}
                 </div>
               ) : (
               <div
@@ -756,14 +780,14 @@ function App() {
                 </div>
                 <div className="flex gap-0.5">
                   {!isFailed && (
-                  <IconBtn onClick={() => copyText(entry.text, entry.id)} title="Copy" accent={copied === entry.id}>
+                  <IconBtn onClick={() => copyText(entry.text, entry.id)} title="Копировать" accent={copied === entry.id}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="9" y="9" width="13" height="13" rx="2" />
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                     </svg>
                   </IconBtn>
                   )}
-                  <IconBtn onClick={() => deleteEntry(entry.id)} title="Delete">
+                  <IconBtn onClick={() => deleteEntry(entry.id)} title="Удалить">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6" />
                       <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />

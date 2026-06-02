@@ -222,7 +222,7 @@ pub fn list_input_devices() -> Result<Vec<MicrophoneDevice>> {
     for (index, device) in devices.enumerate() {
         let name = device
             .name()
-            .unwrap_or_else(|_| format!("Microphone {}", index + 1));
+            .unwrap_or_else(|_| format!("Микрофон {}", index + 1));
         let is_default = default_name
             .as_ref()
             .is_some_and(|default| default == &name);
