@@ -452,6 +452,46 @@ cd src-tauri && cargo build
 
 - Полная ручная Phase 9: OpenAI API key, microphone permission, Accessibility permission, hotkey, диктовка в Notes/TextEdit/browser input и paste fallback.
 
+## 2026-06-02 - Auto-paste fix on macOS
+
+### Симптом
+
+- Диктовка успешно записывалась.
+- Текст успешно отправлялся в OpenAI.
+- Текст сохранялся в истории.
+- Текст попадал в clipboard.
+- Ручной `Cmd+V` вставлял текст.
+- Автоматическая вставка после диктовки не срабатывала.
+
+### Причина
+
+- На macOS код симулировал paste как `Cmd + Key::Other(9)`.
+- В `enigo 0.6.1` официальный пример paste использует `Key::Unicode('v')`.
+- `Key::Other(9)` зависит от сырого macOS keycode и может не срабатывать надёжно.
+
+### Исправление
+
+- В `src-tauri/src/paste.rs` добавлен helper `paste_shortcut_keys()`.
+- На macOS paste теперь использует `Cmd + Key::Unicode('v')`.
+- Добавлен тест `macos_paste_uses_command_v_unicode_key`, который фиксирует это поведение.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo test macos_paste_uses_command_v_unicode_key --lib
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- До исправления тест падал: было `(Meta, Other(9))`, ожидалось `(Meta, Unicode('v'))`.
+- После исправления точечный тест прошёл.
+- `npm run build`: успешно.
+- `cargo test`: успешно, 13 тестов пройдены.
+- `cargo build`: успешно.
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:

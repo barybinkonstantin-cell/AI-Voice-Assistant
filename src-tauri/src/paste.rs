@@ -12,6 +12,23 @@ impl EnigoState {
     }
 }
 
+fn paste_shortcut_keys() -> (Key, Key) {
+    #[cfg(target_os = "macos")]
+    {
+        (Key::Meta, Key::Unicode('v'))
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        (Key::Control, Key::Other(0x56))
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        (Key::Control, Key::Unicode('v'))
+    }
+}
+
 /// Check if accessibility permission is granted (macOS)
 pub fn is_accessibility_trusted() -> bool {
     #[cfg(target_os = "macos")]
@@ -74,14 +91,7 @@ pub fn simulate_paste(app_handle: &AppHandle) -> Result<(), String> {
         .lock()
         .map_err(|e| format!("Failed to lock Enigo: {}", e))?;
 
-    #[cfg(target_os = "macos")]
-    let (modifier, v_key) = (Key::Meta, Key::Other(9));
-
-    #[cfg(target_os = "windows")]
-    let (modifier, v_key) = (Key::Control, Key::Other(0x56));
-
-    #[cfg(target_os = "linux")]
-    let (modifier, v_key) = (Key::Control, Key::Unicode('v'));
+    let (modifier, v_key) = paste_shortcut_keys();
 
     enigo
         .key(modifier, Direction::Press)
@@ -97,4 +107,15 @@ pub fn simulate_paste(app_handle: &AppHandle) -> Result<(), String> {
 
     log::info!("Paste simulated");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_paste_uses_command_v_unicode_key() {
+        assert_eq!(paste_shortcut_keys(), (Key::Meta, Key::Unicode('v')));
+    }
 }
