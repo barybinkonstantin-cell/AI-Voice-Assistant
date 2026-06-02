@@ -602,7 +602,6 @@ cd src-tauri && cargo build
 
 ### Что ещё открыто
 
-- Browser input manual test.
 - Paste fallback manual test.
 - Windows manual test.
 
@@ -618,3 +617,21 @@ cd src-tauri && cargo build
 ```bash
 . "$HOME/.cargo/env"
 ```
+
+## 2026-06-02 - macOS browser input confirmed
+
+### Что проверено руками
+
+- Пользователь проверил диктовку в browser input на macOS.
+- Текст вставился автоматически в поле браузера.
+- Автоматической отправки формы/сообщения не произошло.
+
+### Итог
+
+- Browser input manual test: успешно.
+- macOS manual dictation path теперь подтверждён для Notes/TextEdit и browser input.
+
+### Что ещё открыто
+
+- Paste fallback manual test на macOS.
+- Windows manual test.

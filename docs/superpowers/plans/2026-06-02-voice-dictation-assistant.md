@@ -1994,7 +1994,7 @@ History entry appears
 
 Implementation note: after switching macOS paste to native `CGEvent` and restoring target focus, user confirmed text inserted automatically in Notes/TextEdit.
 
-- [ ] **Step 4: Test dictation in browser input**
+- [x] **Step 4: Test dictation in browser input**
 
 Manual checks:
 
@@ -2004,6 +2004,8 @@ Dictate text
 Text is inserted
 Message/form is not submitted automatically
 ```
+
+Implementation note: user manually confirmed browser input on macOS works after the native `CGEvent` paste fix. Text is inserted into the browser field and the form is not auto-submitted.
 
 - [ ] **Step 5: Test paste fallback**
 
@@ -2035,7 +2037,7 @@ Append to `docs/DEVELOPMENT_NOTES.md`:
 - Known issues:
 ```
 
-Implementation note: partial macOS result recorded in `docs/DEVELOPMENT_NOTES.md`. Settings, dictation in Notes/browser, and paste fallback remain open for hands-on testing with API key and microphone.
+Implementation note: macOS result recorded in `docs/DEVELOPMENT_NOTES.md`. Settings, Notes/TextEdit dictation, browser input dictation, clipboard, history, and auto-paste are confirmed. Paste fallback remains open for a focused manual test.
 
 - [ ] **Step 7: Commit notes**
 
