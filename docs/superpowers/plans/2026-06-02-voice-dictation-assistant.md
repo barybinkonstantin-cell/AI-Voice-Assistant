@@ -1298,7 +1298,7 @@ git commit -m "feat: add text processing modes"
 - Modify: `src-tauri/src/lib.rs`
 - Modify: `src-tauri/src/history.rs`
 
-- [ ] **Step 1: Compute mode before async task**
+- [x] **Step 1: Compute mode before async task**
 
 In `stop_and_transcribe`, after loading settings, add:
 
@@ -1306,7 +1306,7 @@ In `stop_and_transcribe`, after loading settings, add:
 let processing_mode = text_processing::ProcessingMode::from_settings(&settings.processing_mode);
 ```
 
-- [ ] **Step 2: Process successful transcription**
+- [x] **Step 2: Process successful transcription**
 
 Inside the async task, replace direct success handling:
 
@@ -1357,7 +1357,7 @@ Ok(raw_text) => {
 }
 ```
 
-- [ ] **Step 3: Update history signature**
+- [x] **Step 3: Update history signature**
 
 In `src-tauri/src/history.rs`, change `add_entry` to accept:
 
@@ -1371,7 +1371,7 @@ pub fn add_entry(
 ) -> Result<HistoryEntry>
 ```
 
-- [ ] **Step 4: Build**
+- [x] **Step 4: Build**
 
 Run:
 
@@ -1387,7 +1387,7 @@ Expected:
 No compile errors from changed add_entry signature
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run:
 

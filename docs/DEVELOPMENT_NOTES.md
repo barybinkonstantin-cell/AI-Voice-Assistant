@@ -205,6 +205,32 @@ cd src-tauri && cargo build
 - `cargo test text_processing --lib`: успешно, 3 теста пройдены
 - `cargo build`: успешно
 
+## 2026-06-02 - Phase 4.2 process text after transcription
+
+### Что сделано
+
+- После успешной транскрибации backend применяет выбранный `processing_mode`.
+- Если режим `as_spoken`, текст только очищается от пробелов по краям.
+- Если режим `punctuation` или `business`, текст отправляется в OpenAI Responses API для обработки.
+- Если обработка текста не удалась, приложение использует исходную транскрипцию, чтобы не потерять результат.
+- В историю добавлено поле `processing_mode`.
+- Временное решение: `audio_path` пока сохранён до Phase 5, чтобы не ломать старую схему истории и retry-команду раньше отдельного шага удаления аудио.
+- Добавлен Rust-тест, который проверяет сохранение `processing_mode` в истории.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo test history::tests --lib
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `cargo test history::tests --lib`: успешно, 1 тест пройден
+- `cargo test`: успешно, 10 тестов пройдены
+- `cargo build`: успешно
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.

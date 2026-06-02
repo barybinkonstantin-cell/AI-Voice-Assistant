@@ -164,7 +164,7 @@ pub async fn retry_transcription(
 
     // Update entry in place (preserves ID and audio_path)
     history
-        .update_entry(id, &text, &settings.model)
+        .update_entry(id, &text, &settings.model, &settings.processing_mode)
         .map_err(|e| e.to_string())?;
 
     // Copy + paste

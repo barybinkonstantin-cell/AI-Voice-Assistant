@@ -36,7 +36,9 @@ pub async fn process_text(
         ProcessingMode::Punctuation => {
             process_with_openai(client, api_key, punctuation_prompt(text)).await
         }
-        ProcessingMode::Business => process_with_openai(client, api_key, business_prompt(text)).await,
+        ProcessingMode::Business => {
+            process_with_openai(client, api_key, business_prompt(text)).await
+        }
     }
 }
 
@@ -95,10 +97,22 @@ mod tests {
 
     #[test]
     fn maps_settings_values_to_processing_modes() {
-        assert_eq!(ProcessingMode::from_settings("as_spoken"), ProcessingMode::AsSpoken);
-        assert_eq!(ProcessingMode::from_settings("punctuation"), ProcessingMode::Punctuation);
-        assert_eq!(ProcessingMode::from_settings("business"), ProcessingMode::Business);
-        assert_eq!(ProcessingMode::from_settings("unknown"), ProcessingMode::AsSpoken);
+        assert_eq!(
+            ProcessingMode::from_settings("as_spoken"),
+            ProcessingMode::AsSpoken
+        );
+        assert_eq!(
+            ProcessingMode::from_settings("punctuation"),
+            ProcessingMode::Punctuation
+        );
+        assert_eq!(
+            ProcessingMode::from_settings("business"),
+            ProcessingMode::Business
+        );
+        assert_eq!(
+            ProcessingMode::from_settings("unknown"),
+            ProcessingMode::AsSpoken
+        );
     }
 
     #[test]

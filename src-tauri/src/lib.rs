@@ -520,6 +520,8 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let audio_path_str = audio_path.to_string_lossy().to_string();
 
     let settings = settings::get_settings();
+    let processing_mode = text_processing::ProcessingMode::from_settings(&settings.processing_mode);
+    let processing_mode_value = processing_mode.as_str().to_string();
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {
         log::error!("API key not configured!");
@@ -546,6 +548,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
             let _ = history.add_entry(
                 &error_text,
                 &settings.model,
+                &processing_mode_value,
                 duration_ms,
                 Some(&audio_path_str),
             );
@@ -574,11 +577,25 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
         .await;
 
         match result {
-            Ok(text) => {
-                log::info!("Transcription: {}", text);
+            Ok(raw_text) => {
+                log::info!("Transcription: {}", raw_text);
+                let final_text = match text_processing::process_text(
+                    &http_client,
+                    &active_key,
+                    processing_mode,
+                    &raw_text,
+                )
+                .await
+                {
+                    Ok(text) => text,
+                    Err(e) => {
+                        log::error!("Text processing failed: {}", e);
+                        raw_text
+                    }
+                };
 
                 // Copy to clipboard and auto-paste into active app
-                let _ = handle.clipboard().write_text(&text);
+                let _ = handle.clipboard().write_text(&final_text);
                 // Close overlay first so the previously active app regains focus
                 close_overlay(&handle);
                 // Paste on a dedicated OS thread — must NOT run on tokio
@@ -592,14 +609,26 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
                 });
 
                 // Save to history
-                let _ = history.add_entry(&text, &model, duration_ms, Some(&audio_path_str));
+                let _ = history.add_entry(
+                    &final_text,
+                    &model,
+                    processing_mode.as_str(),
+                    duration_ms,
+                    Some(&audio_path_str),
+                );
             }
             Err(e) => {
                 log::error!("Transcription failed: {}", e);
 
                 // Save failed entry to history so user can retry
                 let error_text = format!("[Error: {}]", e);
-                let _ = history.add_entry(&error_text, &model, duration_ms, Some(&audio_path_str));
+                let _ = history.add_entry(
+                    &error_text,
+                    &model,
+                    processing_mode.as_str(),
+                    duration_ms,
+                    Some(&audio_path_str),
+                );
 
                 let _ = handle.emit("transcription-error", e.to_string());
             }
