@@ -61,6 +61,11 @@ pub fn request_microphone() -> bool {
 }
 
 #[tauri::command]
+pub fn list_microphones() -> Result<Vec<crate::recorder::MicrophoneDevice>, String> {
+    crate::recorder::list_input_devices().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn validate_api_key(settings: AppSettings) -> Result<(), String> {
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {

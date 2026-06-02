@@ -851,7 +851,7 @@ git commit -m "refactor: simplify frontend settings for OpenAI only"
 - Modify: `src-tauri/src/commands.rs`
 - Modify: `src-tauri/src/lib.rs`
 
-- [ ] **Step 1: Add `MicrophoneDevice` type**
+- [x] **Step 1: Add `MicrophoneDevice` type**
 
 In `src-tauri/src/recorder.rs`, add:
 
@@ -866,7 +866,7 @@ pub struct MicrophoneDevice {
 }
 ```
 
-- [ ] **Step 2: Add list function**
+- [x] **Step 2: Add list function**
 
 In `src-tauri/src/recorder.rs`, add:
 
@@ -894,7 +894,7 @@ pub fn list_input_devices() -> Result<Vec<MicrophoneDevice>> {
 }
 ```
 
-- [ ] **Step 3: Add command**
+- [x] **Step 3: Add command**
 
 In `src-tauri/src/commands.rs`, add:
 
@@ -905,7 +905,7 @@ pub fn list_microphones() -> Result<Vec<crate::recorder::MicrophoneDevice>, Stri
 }
 ```
 
-- [ ] **Step 4: Register command**
+- [x] **Step 4: Register command**
 
 In `src-tauri/src/lib.rs` invoke handler, add:
 
@@ -913,7 +913,7 @@ In `src-tauri/src/lib.rs` invoke handler, add:
 commands::list_microphones,
 ```
 
-- [ ] **Step 5: Build**
+- [x] **Step 5: Build**
 
 Run:
 
@@ -929,7 +929,7 @@ Expected:
 Rust build succeeds
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Run:
 

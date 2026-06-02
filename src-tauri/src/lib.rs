@@ -155,6 +155,7 @@ pub fn run() {
             commands::request_accessibility,
             commands::check_microphone,
             commands::request_microphone,
+            commands::list_microphones,
             commands::initialize_enigo,
             commands::validate_api_key,
             commands::retry_transcription,

@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Sample, SampleFormat};
+use serde::Serialize;
 use std::io::Cursor;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -10,6 +11,13 @@ use tauri::{AppHandle, Emitter};
 pub struct RecordedAudio {
     pub samples: Vec<f32>,
     pub sample_rate: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MicrophoneDevice {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
 }
 
 enum Cmd {
@@ -184,6 +192,31 @@ impl AudioRecorder {
         }
         *self.cmd_tx.lock().unwrap() = None;
     }
+}
+
+pub fn list_input_devices() -> Result<Vec<MicrophoneDevice>> {
+    let host = cpal::default_host();
+    let default_name = host
+        .default_input_device()
+        .and_then(|device| device.name().ok());
+
+    let devices = host.input_devices()?;
+    let mut result = Vec::new();
+
+    for (index, device) in devices.enumerate() {
+        let name = device
+            .name()
+            .unwrap_or_else(|_| format!("Microphone {}", index + 1));
+        let is_default = default_name.as_ref().is_some_and(|default| default == &name);
+
+        result.push(MicrophoneDevice {
+            id: name.clone(),
+            name,
+            is_default,
+        });
+    }
+
+    Ok(result)
 }
 
 fn build_stream<T: Sample + cpal::SizedSample + Send + 'static>(

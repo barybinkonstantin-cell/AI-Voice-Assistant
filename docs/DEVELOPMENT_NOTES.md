@@ -109,6 +109,27 @@ cd src-tauri && cargo build
 - `cargo test`: успешно, 6 тестов пройдены
 - `cargo build`: успешно
 
+## 2026-06-02 - Phase 3.1 microphone listing backend
+
+### Что сделано
+
+- В backend добавлен тип `MicrophoneDevice`.
+- Добавлена функция `list_input_devices()` для получения списка доступных input-микрофонов через `cpal`.
+- Добавлена Tauri-команда `list_microphones`.
+- Команда зарегистрирована в `invoke_handler`.
+
+### Проверки
+
+```bash
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `cargo test`: успешно, 6 тестов пройдены
+- `cargo build`: успешно
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.
