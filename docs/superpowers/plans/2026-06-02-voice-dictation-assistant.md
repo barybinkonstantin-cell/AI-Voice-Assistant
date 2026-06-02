@@ -1055,7 +1055,7 @@ git commit -m "feat: record from selected microphone"
 - Modify: `src/App.tsx`
 - Modify: `src/types.ts`
 
-- [ ] **Step 1: Add microphone state**
+- [x] **Step 1: Add microphone state**
 
 In `App`, add:
 
@@ -1064,7 +1064,7 @@ const [microphones, setMicrophones] = useState<MicrophoneDevice[]>([]);
 const [microphonesError, setMicrophonesError] = useState<string | null>(null);
 ```
 
-- [ ] **Step 2: Add loader**
+- [x] **Step 2: Add loader**
 
 Add:
 
@@ -1080,7 +1080,7 @@ const loadMicrophones = useCallback(async () => {
 }, []);
 ```
 
-- [ ] **Step 3: Load microphones on startup**
+- [x] **Step 3: Load microphones on startup**
 
 In startup `useEffect`, call:
 
@@ -1090,7 +1090,7 @@ loadMicrophones();
 
 Add `loadMicrophones` to the dependency list.
 
-- [ ] **Step 4: Add select in settings**
+- [x] **Step 4: Add select in settings**
 
 Render:
 
@@ -1114,7 +1114,7 @@ Render:
 {microphonesError && <p>{microphonesError}</p>}
 ```
 
-- [ ] **Step 5: Build**
+- [x] **Step 5: Build**
 
 Run:
 
@@ -1128,7 +1128,7 @@ Expected:
 Microphone UI compiles
 ```
 
-- [ ] **Step 6: Manual check**
+- [x] **Step 6: Manual check**
 
 Run:
 
@@ -1142,7 +1142,7 @@ Expected:
 Settings show a microphone dropdown
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run:
 

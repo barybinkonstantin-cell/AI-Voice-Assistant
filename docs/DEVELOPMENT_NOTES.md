@@ -154,6 +154,32 @@ cd src-tauri && cargo build
 - `cargo test`: успешно, 6 тестов пройдены
 - `cargo build`: успешно
 
+## 2026-06-02 - Phase 3.3 microphone selection UI
+
+### Что сделано
+
+- В frontend добавлено состояние списка микрофонов.
+- Добавлена загрузка микрофонов через Tauri-команду `list_microphones`.
+- На экране Settings добавлен dropdown выбора микрофона.
+- Если микрофон не выбран, используется системный default microphone.
+- Если список микрофонов не загрузился, UI показывает ошибку.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+npm run tauri dev
+```
+
+Результат:
+
+- `npm run build`: успешно
+- `cargo test`: успешно, 6 тестов пройдены
+- `cargo build`: успешно
+- `npm run tauri dev`: Vite поднялся на `http://localhost:1420/`, Tauri binary запустился, процесс остановлен вручную
+
 ### Блокеры
 
 - Блокер с отсутствующим Rust снят.

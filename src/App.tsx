@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { HistoryEntry, AppSettings } from "./types";
+import type { AppSettings, HistoryEntry, MicrophoneDevice } from "./types";
 import logoUrl from "./assets/logo.png";
 
 type View = "onboarding" | "history" | "settings";
@@ -218,6 +218,8 @@ function App() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
   const [microphoneOk, setMicrophoneOk] = useState(false);
+  const [microphones, setMicrophones] = useState<MicrophoneDevice[]>([]);
+  const [microphonesError, setMicrophonesError] = useState<string | null>(null);
   const [accessibilityOk, setAccessibilityOk] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [apiKeyStatus, setApiKeyStatus] = useState<"untested" | "testing" | "ok" | "error">("untested");
@@ -233,6 +235,16 @@ function App() {
     setSettings(s);
     const key = activeApiKey(s);
     if (!key) setView("onboarding");
+  }, []);
+
+  const loadMicrophones = useCallback(async () => {
+    try {
+      const devices = await invoke<MicrophoneDevice[]>("list_microphones");
+      setMicrophones(devices);
+      setMicrophonesError(null);
+    } catch (error) {
+      setMicrophonesError(String(error));
+    }
   }, []);
 
   const checkPermissions = useCallback(async () => {
@@ -266,6 +278,7 @@ function App() {
   useEffect(() => {
     loadHistory();
     loadSettings();
+    loadMicrophones();
     checkPermissions();
     const unlisten1 = listen("history-updated", () => loadHistory());
     const unlisten2 = listen<string>("transcription-error", (e) => {
@@ -276,7 +289,7 @@ function App() {
       unlisten1.then((f) => f());
       unlisten2.then((f) => f());
     };
-  }, [loadHistory, loadSettings, checkPermissions]);
+  }, [loadHistory, loadSettings, loadMicrophones, checkPermissions]);
 
   // Poll permissions only until all granted
   useEffect(() => {
@@ -526,6 +539,27 @@ function App() {
           </div>
           <div>
             <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Microphone</label>
+            <select
+              value={settings.selected_microphone ?? ""}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  selected_microphone: e.target.value || null,
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none mb-2"
+              style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text)" }}
+            >
+              <option value="">System default microphone</option>
+              {microphones.map((mic) => (
+                <option key={mic.id} value={mic.id}>
+                  {mic.name}{mic.is_default ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+            {microphonesError && (
+              <p className="text-xs mb-2" style={{ color: "#ff453a" }}>{microphonesError}</p>
+            )}
             {microphoneOk ? (
               <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Enabled</div>
             ) : (
