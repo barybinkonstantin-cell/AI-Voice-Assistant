@@ -217,12 +217,7 @@ mod platform {
     pub fn start() {
         std::thread::spawn(|| unsafe {
             let hmod = GetModuleHandleW(std::ptr::null());
-            let hook = SetWindowsHookExW(
-                WH_KEYBOARD_LL,
-                Some(hook_proc),
-                hmod,
-                0,
-            );
+            let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), hmod, 0);
             if hook.is_null() {
                 log::error!("Failed to install keyboard hook");
                 return;
