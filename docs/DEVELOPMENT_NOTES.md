@@ -531,6 +531,54 @@ cd src-tauri && cargo build
 - Повторить диктовку в Notes/TextEdit.
 - Ожидаемый результат: текст вставляется автоматически без ручного `Cmd+V`.
 
+## 2026-06-02 - Native CGEvent paste on macOS
+
+### Что показала диагностика
+
+- `auto-paste-debug.log` показал:
+  - target PID был запомнен;
+  - clipboard был записан;
+  - paste thread стартовал;
+  - target app был успешно активирован;
+  - `frontmost_pid` совпал с target PID.
+- После этого не было записи `simulate paste ok` или `simulate paste error`.
+
+### Вывод
+
+- Проблема не в OpenAI, не в clipboard, не в истории и не в возврате фокуса.
+- Наиболее вероятное место сбоя: отправка клавиш через `enigo` на macOS.
+
+### Исправление
+
+- Для macOS `simulate_paste` теперь использует native `CGEvent`:
+  - создаёт keydown/keyUp события для ANSI `V` keycode `9`;
+  - ставит флаг `CGEventFlagCommand`;
+  - отправляет события через `CGEventTapLocation::HID`.
+- Для Windows/Linux старый путь через `enigo` сохранён.
+- Добавлена прямая macOS-зависимость `core-graphics = "0.25"`.
+- Тест `macos_native_paste_uses_v_keycode` фиксирует keycode `V`.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && rustfmt --edition 2021 --check src/paste.rs src/lib.rs
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `npm run build`: успешно.
+- `rustfmt --edition 2021 --check src/paste.rs src/lib.rs`: успешно.
+- `cargo test`: успешно, 14 тестов пройдены.
+- `cargo build`: успешно.
+
+### Что нужно проверить руками
+
+- Повторить диктовку в Notes/TextEdit.
+- Если текст всё ещё не вставится, прочитать `~/.nanowhisper/auto-paste-debug.log`.
+
 ### Примечания по окружению
 
 Если в новом терминале `cargo` не найден, нужно подключить Rust окружение:

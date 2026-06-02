@@ -13,6 +13,7 @@ mod transcribe;
 use history::HistoryManager;
 use recorder::{downsample_audio, encode_wav, AudioRecorder};
 use settings::AppSettings;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -35,6 +36,22 @@ const PASTE_DELAY_MS: u64 = 350;
 
 fn paste_failed_event_name() -> &'static str {
     "paste-failed"
+}
+
+fn debug_auto_paste_event(message: impl AsRef<str>) {
+    let path = data_dir().join("auto-paste-debug.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(
+            file,
+            "{} {}",
+            chrono::Utc::now().to_rfc3339(),
+            message.as_ref()
+        );
+    }
 }
 
 /// Returns (x, y, width, height) of the screen containing the cursor,
@@ -353,7 +370,14 @@ fn remember_paste_target() {
         if is_valid_paste_target_pid(pid, current_pid) {
             LAST_PASTE_TARGET_PID.store(pid, Ordering::SeqCst);
             log::info!("Remembered paste target pid: {}", pid);
+            debug_auto_paste_event(format!(
+                "remember target_pid={pid} current_pid={current_pid}"
+            ));
+        } else {
+            debug_auto_paste_event(format!("ignore target_pid={pid} current_pid={current_pid}"));
         }
+    } else {
+        debug_auto_paste_event("remember target_pid=none");
     }
 }
 
@@ -364,6 +388,7 @@ fn reactivate_paste_target() {
 
     let pid = LAST_PASTE_TARGET_PID.load(Ordering::SeqCst);
     if !is_valid_paste_target_pid(pid, std::process::id() as i32) {
+        debug_auto_paste_event(format!("reactivate skipped target_pid={pid}"));
         return;
     }
 
@@ -374,12 +399,19 @@ fn reactivate_paste_target() {
         ];
         if app.is_null() {
             log::warn!("Paste target app no longer exists: {}", pid);
+            debug_auto_paste_event(format!("reactivate missing target_pid={pid}"));
             return;
         }
 
         // NSApplicationActivateIgnoringOtherApps = 1 << 1.
         let activated: bool = msg_send![app, activateWithOptions: 2usize];
         log::info!("Reactivated paste target pid {}: {}", pid, activated);
+        let frontmost = macos_frontmost_application_pid()
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| "none".to_string());
+        debug_auto_paste_event(format!(
+            "reactivate target_pid={pid} activated={activated} frontmost_pid={frontmost}"
+        ));
     }
 }
 
@@ -672,18 +704,23 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
 
                 // Copy to clipboard and auto-paste into active app
                 let _ = handle.clipboard().write_text(&final_text);
+                debug_auto_paste_event("clipboard written");
                 // Close overlay first so the previously active app regains focus
                 close_overlay(&handle);
                 // Paste on a dedicated OS thread — must NOT run on tokio
                 let paste_handle = handle.clone();
                 std::thread::spawn(move || {
+                    debug_auto_paste_event("paste thread start");
                     // Wait for previous app to regain focus
                     std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
                     reactivate_paste_target();
                     std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
                     if let Err(e) = paste::simulate_paste(&paste_handle) {
                         log::error!("Paste failed: {}", e);
+                        debug_auto_paste_event(format!("simulate paste error={e}"));
                         let _ = paste_handle.emit(paste_failed_event_name(), ());
+                    } else {
+                        debug_auto_paste_event("simulate paste ok");
                     }
                 });
 
