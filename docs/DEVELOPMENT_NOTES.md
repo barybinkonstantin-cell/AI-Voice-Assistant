@@ -1,5 +1,27 @@
 # Development Notes
 
+## 2026-06-03 - GitHub release опубликован
+
+### Что сделано
+
+- Код опубликован в публичном GitHub repository:
+  - `https://github.com/barybinkonstantin-cell/AI-Voice-Assistant`
+- Создан GitHub Release `v0.1.29`.
+- К релизу прикреплён `.dmg`:
+  - `AI-Voice-Assistant_0.1.29.dmg`
+- Прямая ссылка на скачивание:
+  - `https://github.com/barybinkonstantin-cell/AI-Voice-Assistant/releases/download/v0.1.29/AI-Voice-Assistant_0.1.29.dmg`
+- Проверено, что API key не найден в локальном `.dmg`, смонтированном `.app` и исходниках.
+- Объяснено, что API key отображался на компьютере пользователя из локального файла `~/.nanowhisper/settings.json`, а не из GitHub Release.
+
+### Проверки
+
+- `git ls-remote --heads --tags origin main v0.1.29`
+- HTTP-проверка GitHub Release: `200`
+- HTTP-проверка прямой ссылки `.dmg`: redirect на GitHub release asset и `200`
+- Скан локального `.dmg` на OpenAI-key-like строки: `0`
+- Скан смонтированного `.app` на OpenAI-key-like строки: `0`
+
 ## 2026-06-03 - подготовка публичного GitHub repo
 
 ### Что сделано
