@@ -42,6 +42,31 @@ cargo --version
 
 Если Rust не установлен, установить его можно через `https://rustup.rs/`.
 
+## Сборка установщика для macOS
+
+Собрать universal `.dmg` для Apple Silicon и Intel Mac:
+
+```bash
+rustup target add x86_64-apple-darwin
+npm run tauri build -- --target universal-apple-darwin --bundles dmg,app
+```
+
+Готовый файл:
+
+```text
+release/Голосовая клавиатура_0.1.29_universal.dmg
+```
+
+Сейчас приложение собирается без Apple Developer ID и notarization. На чужом Mac его нужно открывать так:
+
+1. Открыть `.dmg`.
+2. Перетащить `Голосовая клавиатура.app` в `Applications`.
+3. В `Applications` нажать по приложению правой кнопкой.
+4. Выбрать `Открыть`.
+5. Подтвердить запуск.
+
+После первого запуска macOS обычно запоминает разрешение.
+
 ## Документы проекта
 
 - `docs/TECHNICAL_SPEC.md` - техническое задание простым языком.

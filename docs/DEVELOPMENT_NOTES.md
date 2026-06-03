@@ -711,3 +711,56 @@ cd src-tauri && cargo build
 ### Что ещё открыто
 
 - Windows manual test.
+
+## 2026-06-03 - unsigned macOS installer build
+
+### Что сделано
+
+- Пользователь решил делать установщик без Apple Developer ID.
+- Исправлен macOS bundle identifier с `com.voice-dictation-assistant.app` на `com.voicekeyboard.desktop`, чтобы убрать предупреждение Tauri про окончание `.app`.
+- Установлен Rust target `x86_64-apple-darwin`.
+- Собран universal `.dmg` для Apple Silicon и Intel Mac.
+
+### Готовый файл
+
+```text
+release/Голосовая клавиатура_0.1.29_universal.dmg
+```
+
+Исходный Tauri artifact также находится здесь:
+
+```text
+src-tauri/target/universal-apple-darwin/release/bundle/dmg/Голосовая клавиатура_0.1.29_universal.dmg
+```
+
+### Проверки
+
+```bash
+npm run tauri build -- --target universal-apple-darwin --bundles dmg,app
+lipo -info "src-tauri/target/universal-apple-darwin/release/bundle/macos/Голосовая клавиатура.app/Contents/MacOS/voice-dictation-assistant"
+codesign --verify --deep --strict --verbose=2 "src-tauri/target/universal-apple-darwin/release/bundle/macos/Голосовая клавиатура.app"
+hdiutil verify "src-tauri/target/universal-apple-darwin/release/bundle/dmg/Голосовая клавиатура_0.1.29_universal.dmg"
+shasum -a 256 "src-tauri/target/universal-apple-darwin/release/bundle/dmg/Голосовая клавиатура_0.1.29_universal.dmg"
+spctl --assess --type execute --verbose=4 "src-tauri/target/universal-apple-darwin/release/bundle/macos/Голосовая клавиатура.app"
+```
+
+Результат:
+
+- Universal binary: `x86_64 arm64`.
+- `.app` ad-hoc подпись валидна.
+- `.dmg` checksum валиден.
+- SHA-256: `df692c0e0c34f4aef915d16ece94b5f15c5069e57ec38db285b2a065ee05d2f5`.
+- `spctl`: `rejected`, ожидаемо для сборки без Developer ID/notarization.
+
+### Инструкция для пользователя Mac
+
+1. Открыть `.dmg`.
+2. Перетащить `Голосовая клавиатура.app` в `Applications`.
+3. В `Applications` нажать по приложению правой кнопкой.
+4. Выбрать `Открыть`.
+5. Подтвердить запуск.
+
+### Что ещё открыто
+
+- Реальная проверка установки `.dmg` на другом Mac.
+- Windows manual test.
