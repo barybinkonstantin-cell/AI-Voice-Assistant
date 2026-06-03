@@ -14,7 +14,8 @@ const modKey = isMac ? "⌘" : "Ctrl";
 const defaultHotkey = isMac ? "Правый ⌘" : "Правый Ctrl";
 
 const OPENAI_MODELS = [
-  { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe" },
+  { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe ($0.006 / мин)" },
+  { value: "gpt-4o-mini-transcribe", label: "gpt-4o-mini-transcribe ($0.003 / мин)" },
 ];
 
 const PROCESSING_MODES = [

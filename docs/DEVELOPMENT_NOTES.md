@@ -1,5 +1,52 @@
 # Development Notes
 
+## 2026-06-03 - подготовка публичного GitHub repo
+
+### Что сделано
+
+- README расширен для публичной GitHub-страницы:
+  - описание продукта;
+  - инструкция установки;
+  - инструкция подключения OpenAI API key;
+  - модели и ориентировочная стоимость;
+  - локальный запуск и сборка;
+  - публикация `.dmg` через GitHub Releases.
+- Добавлен текст релиза `docs/releases/v0.1.29.md`, который можно использовать для GitHub Release.
+- Удалены старые GitHub Actions workflows из исходной базы, потому что они требовали чужие Apple/Azure signing secrets и могли путать публичный MVP.
+- Проверено, что `release/` исключён из git и `.dmg` должен публиковаться как GitHub Release asset.
+
+### Проверки
+
+- Скан на реальные OpenAI API keys и токены в публикуемых файлах.
+- `git status --short`
+
+## 2026-06-03 - пересборка macOS release и имя файла
+
+### Что сделано
+
+- Пересобран unsigned universal `.dmg`, чтобы установщик включал свежие изменения интерфейса.
+- Готовый файл для отправки переименован в `release/AI-Voice-Assistant_0.1.29.dmg`.
+- Старый файл `release/Голосовая клавиатура_0.1.29_universal.dmg` удалён из `release/`, чтобы не было путаницы.
+
+### Проверки
+
+- `npm run tauri build -- --target universal-apple-darwin --bundles dmg,app`
+- `hdiutil verify release/AI-Voice-Assistant_0.1.29.dmg`
+
+## 2026-06-03 - добавление mini-модели транскрибации
+
+### Что сделано
+
+- В UI выбора модели добавлена `gpt-4o-mini-transcribe`.
+- В названия моделей добавлены ориентировочные цены OpenAI за минуту транскрибации:
+  - `gpt-4o-transcribe` - `$0.006 / minute`;
+  - `gpt-4o-mini-transcribe` - `$0.003 / minute`.
+- Цены проверены по официальной странице OpenAI API Pricing.
+
+### Проверки
+
+- `npm run build`
+
 ## 2026-06-02 - старт реализации
 
 ### Что сделано

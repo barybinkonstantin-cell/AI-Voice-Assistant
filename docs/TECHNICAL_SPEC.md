@@ -82,7 +82,9 @@ Linux не входит в обязательный MVP.
 ### API
 
 - OpenAI Speech-to-Text API
-- Модель транскрибации в MVP: `gpt-4o-transcribe`
+- Модели транскрибации в MVP:
+  - `gpt-4o-transcribe` - ориентировочно `$0.006 / minute`;
+  - `gpt-4o-mini-transcribe` - ориентировочно `$0.003 / minute`.
 
 ## 5. Что входит в MVP
 
@@ -224,9 +226,10 @@ Linux не входит в обязательный MVP.
 
 Для транскрибации использовать OpenAI Speech-to-Text API.
 
-Модель MVP:
+Модели MVP:
 
-- `gpt-4o-transcribe`
+- `gpt-4o-transcribe` - ориентировочно `$0.006 / minute`;
+- `gpt-4o-mini-transcribe` - ориентировочно `$0.003 / minute`.
 
 Требования:
 
@@ -544,7 +547,7 @@ React отвечает за:
 Что изменить:
 
 - оставить только OpenAI;
-- оставить только модель `gpt-4o-transcribe`;
+- оставить выбор моделей `gpt-4o-transcribe` и `gpt-4o-mini-transcribe`;
 - убрать или скрыть Gemini;
 - добавить отдельную функцию post-processing текста, если обработка будет через OpenAI text model.
 
@@ -807,7 +810,7 @@ CREATE TABLE transcriptions (
 1. Убрать или скрыть Gemini provider.
 2. Убрать или скрыть custom OpenAI-compatible provider.
 3. Убрать или скрыть proxy settings.
-4. Оставить модель `gpt-4o-transcribe`.
+4. Оставить OpenAI-модели транскрибации `gpt-4o-transcribe` и `gpt-4o-mini-transcribe`.
 5. Упростить settings model.
 6. Упростить UI настроек.
 
@@ -879,7 +882,7 @@ MVP считается готовым, если выполнены все пун
 - повторное нажатие горячей клавиши останавливает запись;
 - во время записи виден overlay-индикатор;
 - аудио отправляется в OpenAI;
-- используется модель `gpt-4o-transcribe`;
+- используются модели `gpt-4o-transcribe` и `gpt-4o-mini-transcribe`;
 - доступны 3 режима обработки текста;
 - готовый текст вставляется в активное поле;
 - если вставка не удалась, текст остается в буфере;
