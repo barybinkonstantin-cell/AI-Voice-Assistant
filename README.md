@@ -136,6 +136,33 @@ Tauri по умолчанию кладёт исходный artifact с техн
 
 После первого запуска macOS обычно запоминает разрешение.
 
+## Сборка установщика для Windows
+
+Первый Windows MVP собирается без code signing certificate. Это значит, что Windows может показать SmartScreen-предупреждение, потому что установщик не подписан.
+
+На Windows VM установите:
+
+- Node.js LTS
+- Rust через `https://rustup.rs/`
+- Microsoft Visual Studio Build Tools с компонентом `Desktop development with C++`
+- WebView2 Runtime, если он не установлен
+
+Команды в Windows VM:
+
+```bash
+npm install
+npm run build
+npm run tauri build
+```
+
+После сборки проверьте папку:
+
+```text
+src-tauri/target/release/bundle/
+```
+
+Для первого теста достаточно установить локальный `.msi` или `.exe` из этой папки и вручную проверить запуск, system tray, микрофон, горячую клавишу, транскрибацию, вставку в Notepad и историю.
+
 ## Публикация релиза на GitHub
 
 Рекомендуемый порядок:

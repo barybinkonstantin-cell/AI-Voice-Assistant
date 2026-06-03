@@ -1,5 +1,40 @@
 # Development Notes
 
+## 2026-06-03 - подготовка unsigned Windows MVP
+
+### Что сделано
+
+- Зафиксирован подход для первого Windows MVP: собрать установщик без code signing certificate.
+- Из Windows bundle config удалён `signCommand`, который требовал `nanowhisper-sign.cmd` и мог блокировать локальную unsigned-сборку.
+- В README добавлена инструкция для сборки в Windows VM.
+- В техническом задании зафиксировано, что unsigned Windows build подходит для ручной проверки, но перед широкой публикацией желательно добавить code signing certificate.
+
+### Что нужно проверить на Windows
+
+- запуск приложения;
+- system tray icon;
+- открытие основного окна из tray;
+- ввод и проверка OpenAI API key;
+- загрузка списка микрофонов;
+- запись через микрофон по умолчанию;
+- старт записи через Right Ctrl;
+- остановка записи через Right Ctrl;
+- overlay-индикатор во время записи;
+- завершение транскрибации;
+- копирование текста в буфер обмена;
+- авто-вставка текста в Notepad;
+- ручная вставка, если авто-вставка не сработала;
+- запись появляется в истории;
+- выход из приложения через tray menu.
+
+### Проверки
+
+- `node -e "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')); console.log('tauri.conf.json ok')"`: успешно.
+- `npm run build`: успешно.
+- `cd src-tauri && cargo fmt -- --check`: успешно.
+- `cd src-tauri && cargo test`: успешно, 15 тестов пройдены.
+- `cd src-tauri && cargo build`: успешно.
+
 ## 2026-06-03 - GitHub release опубликован
 
 ### Что сделано
