@@ -2007,7 +2007,7 @@ Message/form is not submitted automatically
 
 Implementation note: user manually confirmed browser input on macOS works after the native `CGEvent` paste fix. Text is inserted into the browser field and the form is not auto-submitted.
 
-- [ ] **Step 5: Test paste fallback**
+- [x] **Step 5: Test paste fallback**
 
 Manual check:
 
@@ -2018,6 +2018,8 @@ Text remains in clipboard
 App shows fallback message
 Manual Cmd+V inserts text
 ```
+
+Implementation note: system Accessibility toggles did not produce a clean fallback test in dev mode because macOS still allowed paste through the dev launch chain. Added `VOICE_KEYBOARD_FORCE_PASTE_FAILURE=1` as a dev/test-only switch to force the paste failure path. User confirmed text was not auto-inserted and manual `Cmd+V` inserted the clipboard text.
 
 - [x] **Step 6: Document result**
 
@@ -2037,7 +2039,7 @@ Append to `docs/DEVELOPMENT_NOTES.md`:
 - Known issues:
 ```
 
-Implementation note: macOS result recorded in `docs/DEVELOPMENT_NOTES.md`. Settings, Notes/TextEdit dictation, browser input dictation, clipboard, history, and auto-paste are confirmed. Paste fallback remains open for a focused manual test.
+Implementation note: macOS result recorded in `docs/DEVELOPMENT_NOTES.md`. Settings, Notes/TextEdit dictation, browser input dictation, clipboard, history, auto-paste, and forced paste fallback are confirmed.
 
 - [ ] **Step 7: Commit notes**
 

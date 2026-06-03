@@ -8,6 +8,15 @@ use tauri::Manager;
 
 pub struct EnigoState(pub Mutex<Enigo>);
 
+fn forced_paste_failure() -> Result<(), String> {
+    match std::env::var("VOICE_KEYBOARD_FORCE_PASTE_FAILURE") {
+        Ok(value) if value == "1" || value.eq_ignore_ascii_case("true") => {
+            Err("Авто-вставка принудительно отключена для проверки fallback".into())
+        }
+        _ => Ok(()),
+    }
+}
+
 impl EnigoState {
     pub fn new() -> Result<Self, String> {
         let enigo = Enigo::new(&Settings::default())
@@ -73,6 +82,8 @@ pub fn request_accessibility_with_prompt() -> bool {
 /// Simulate Cmd+V (macOS) or Ctrl+V (Windows/Linux) to paste clipboard content.
 /// Must be called from a dedicated OS thread, NOT from tokio async context.
 pub fn simulate_paste(app_handle: &AppHandle) -> Result<(), String> {
+    forced_paste_failure()?;
+
     #[cfg(target_os = "macos")]
     {
         let _ = app_handle;
@@ -151,6 +162,22 @@ fn macos_simulate_paste_native() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn can_force_paste_failure_for_manual_fallback_testing() {
+        let previous = std::env::var("VOICE_KEYBOARD_FORCE_PASTE_FAILURE").ok();
+        std::env::set_var("VOICE_KEYBOARD_FORCE_PASTE_FAILURE", "1");
+
+        let result = forced_paste_failure();
+
+        match previous {
+            Some(value) => std::env::set_var("VOICE_KEYBOARD_FORCE_PASTE_FAILURE", value),
+            None => std::env::remove_var("VOICE_KEYBOARD_FORCE_PASTE_FAILURE"),
+        }
+
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("принудительно отключена"));
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

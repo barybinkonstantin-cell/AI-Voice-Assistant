@@ -671,3 +671,43 @@ cd src-tauri && cargo build
 
 - Пользователь открыл приложение после русификации интерфейса.
 - Визуально интерфейс принят: `все нормально`.
+
+## 2026-06-03 - macOS paste fallback confirmed
+
+### Что сделано
+
+- Попытка проверить fallback через отключение `Универсальный доступ` не дала чистый результат в dev-режиме: macOS всё равно разрешала авто-вставку через цепочку запуска из VS Code/Node.
+- Добавлен dev/test-only переключатель `VOICE_KEYBOARD_FORCE_PASTE_FAILURE=1`, который принудительно отключает авто-вставку и запускает fallback-путь.
+- Добавлен тест `can_force_paste_failure_for_manual_fallback_testing`.
+
+### Что проверено руками
+
+- Приложение запущено так:
+
+```bash
+VOICE_KEYBOARD_FORCE_PASTE_FAILURE=1 npm run tauri dev
+```
+
+- Пользователь подтвердил:
+  - текст не вставился автоматически;
+  - ручной `Cmd+V` вставил текст из буфера обмена.
+
+### Проверки
+
+```bash
+npm run build
+cd src-tauri && cargo fmt -- --check
+cd src-tauri && cargo test
+cd src-tauri && cargo build
+```
+
+Результат:
+
+- `npm run build`: успешно.
+- `cargo fmt -- --check`: успешно.
+- `cargo test`: успешно, 15 тестов пройдены.
+- `cargo build`: успешно.
+
+### Что ещё открыто
+
+- Windows manual test.
