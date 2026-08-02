@@ -11,6 +11,7 @@ mod settings;
 mod sound;
 pub mod text_processing;
 mod transcribe;
+mod transcription_pipeline;
 mod transcription_router;
 mod whisper_models;
 
@@ -24,7 +25,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager};
-use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use whisper_models::WhisperModelManager;
 
@@ -608,6 +608,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let recorder = app_handle.state::<Arc<AudioRecorder>>();
     let history = app_handle.state::<Arc<HistoryManager>>();
     let pending_audio = app_handle.state::<Arc<PendingAudioManager>>();
+    let models = app_handle.state::<Arc<WhisperModelManager>>();
 
     // Notify overlay
     let _ = app_handle.emit("transcribing", ());
@@ -648,25 +649,13 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     };
     log::info!("WAV size: {} bytes", wav_data.len());
 
-    let settings = settings::get_settings();
-    let processing_mode = text_processing::ProcessingMode::from_settings(&settings.processing_mode);
-    let active_key = settings.active_api_key().trim().to_string();
-    if active_key.is_empty() {
-        log::error!("Ключ OpenAI API не указан");
-        close_overlay(app_handle);
-        if let Some(w) = app_handle.get_webview_window("main") {
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
-        return;
-    }
-
     let duration_ms = if sample_rate > 0 {
         Some((sample_count as i64 * 1000) / sample_rate as i64)
     } else {
         None
     };
 
+    let settings = settings::get_settings();
     let http_client = match http::client_for_settings(&settings) {
         Ok(client) => client,
         Err(e) => {
@@ -684,83 +673,22 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
     let handle = app_handle.clone();
     let history = history.inner().clone();
     let pending_audio = pending_audio.inner().clone();
-    let model = settings.model.clone();
-    let base_url = settings.openai_base_url().to_string();
-
-    log::info!("Calling OpenAI transcription API with model={}...", model);
+    let models = models.inner().clone();
+    let samples_16khz = audio.samples;
 
     tauri::async_runtime::spawn(async move {
-        let result = transcribe::transcribe_audio(
-            &http_client,
-            &active_key,
-            &model,
-            &base_url,
-            wav_data.clone(),
-            None,
+        transcription_pipeline::finish_recording(
+            handle,
+            settings,
+            samples_16khz,
+            wav_data,
+            duration_ms,
+            http_client,
+            models,
+            history,
+            pending_audio,
         )
         .await;
-
-        match result {
-            Ok(raw_text) => {
-                log::info!("Transcription: {}", raw_text);
-                let final_text = match text_processing::process_text(
-                    &http_client,
-                    &active_key,
-                    processing_mode,
-                    &raw_text,
-                )
-                .await
-                {
-                    Ok(text) => text,
-                    Err(e) => {
-                        log::error!("Text processing failed: {}", e);
-                        raw_text
-                    }
-                };
-
-                // Copy to clipboard and auto-paste into active app
-                let _ = handle.clipboard().write_text(&final_text);
-                // Close overlay first so the previously active app regains focus
-                close_overlay(&handle);
-                // Paste on a dedicated OS thread — must NOT run on tokio
-                let paste_handle = handle.clone();
-                std::thread::spawn(move || {
-                    // Wait for previous app to regain focus
-                    std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
-                    reactivate_paste_target();
-                    std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS));
-                    if let Err(e) = paste::simulate_paste(&paste_handle) {
-                        log::error!("Paste failed: {}", e);
-                        let _ = paste_handle.emit(paste_failed_event_name(), ());
-                    }
-                });
-
-                // Save to history
-                let _ =
-                    history.add_entry(&final_text, &model, processing_mode.as_str(), duration_ms);
-            }
-            Err(e) => {
-                log::error!("Transcription failed: {}", e);
-
-                let message = e.to_string();
-                match pending_audio.save_wav(&wav_data) {
-                    Ok(path) => {
-                        let _ = history.add_failed_entry(
-                            &message,
-                            &path.to_string_lossy(),
-                            duration_ms,
-                        );
-                    }
-                    Err(error) => log::error!("Failed to preserve pending audio: {error}"),
-                }
-
-                let _ = handle.emit("transcription-error", message);
-            }
-        }
-
-        close_overlay(&handle);
-        // Notify main window to refresh (both success and failure)
-        let _ = handle.emit("history-updated", ());
     });
 }
 

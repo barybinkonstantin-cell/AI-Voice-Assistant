@@ -1,3 +1,4 @@
+use crate::settings::AppSettings;
 use anyhow::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +24,10 @@ impl ProcessingMode {
             Self::Business => "business",
         }
     }
+}
+
+pub fn processing_mode_for(settings: &AppSettings) -> ProcessingMode {
+    ProcessingMode::from_settings(settings.effective_processing_mode())
 }
 
 pub async fn process_text(
@@ -94,6 +99,7 @@ async fn process_with_openai(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::{AppSettings, TranscriptionProvider};
 
     #[test]
     fn maps_settings_values_to_processing_modes() {
@@ -134,5 +140,16 @@ mod tests {
         .unwrap();
 
         assert_eq!(result, "hello world");
+    }
+
+    #[test]
+    fn local_provider_uses_as_spoken_processing_mode() {
+        let settings = AppSettings {
+            transcription_provider: TranscriptionProvider::Local,
+            processing_mode: "business".into(),
+            ..Default::default()
+        };
+
+        assert_eq!(processing_mode_for(&settings), ProcessingMode::AsSpoken);
     }
 }
