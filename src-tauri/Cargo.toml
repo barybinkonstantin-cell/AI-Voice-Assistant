@@ -20,7 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = "0.16"
 hound = "3.5"
-reqwest = { version = "0.12", features = ["json", "multipart", "socks"] }
+reqwest = { version = "0.12", features = ["json", "multipart", "socks", "stream"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rusqlite_migration = "2.3"
 anyhow = "1"
@@ -29,7 +29,7 @@ dirs = "6.0"
 dotenvy = "0.15"
 enigo = "0.6"
 log = "0.4"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "fs", "io-util"] }
 futures-util = "0.3"
 sha2 = "0.10"
 fs2 = "0.4"

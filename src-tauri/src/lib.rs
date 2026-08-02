@@ -11,6 +11,7 @@ pub mod text_processing;
 mod transcribe;
 mod whisper_models;
 
+use commands::SettingsMutationLock;
 use history::HistoryManager;
 use recorder::{downsample_audio, encode_wav, AudioRecorder};
 use settings::AppSettings;
@@ -21,6 +22,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use whisper_models::WhisperModelManager;
 
 /// ~/.nanowhisper/
 pub fn data_dir() -> PathBuf {
@@ -166,6 +168,10 @@ pub fn run() {
             commands::get_history,
             commands::delete_history_entry,
             commands::clear_history,
+            commands::get_whisper_models,
+            commands::download_whisper_model,
+            commands::cancel_whisper_download,
+            commands::delete_whisper_model,
             commands::get_settings,
             commands::save_settings,
             commands::check_accessibility,
@@ -181,6 +187,12 @@ pub fn run() {
         ])
         .setup(|app| {
             let app_handle = app.handle().clone();
+
+            let whisper_model_manager = Arc::new(
+                WhisperModelManager::new().expect("Failed to initialize Whisper model manager"),
+            );
+            app.manage(whisper_model_manager);
+            app.manage(SettingsMutationLock::default());
 
             // Initialize history manager
             let history_manager =

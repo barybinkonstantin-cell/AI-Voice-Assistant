@@ -1,9 +1,23 @@
 use crate::history::{HistoryEntry, HistoryManager};
 use crate::paste::EnigoState;
-use crate::settings::{self, AppSettings};
+use crate::settings::{self, AppSettings, LocalModelId};
+use crate::whisper_models::{ModelStatus, WhisperModelManager};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+
+#[derive(Default)]
+pub struct SettingsMutationLock {
+    lock: std::sync::Mutex<()>,
+}
+
+impl SettingsMutationLock {
+    fn acquire(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
 
 #[tauri::command]
 pub fn get_history(history: State<'_, Arc<HistoryManager>>) -> Result<Vec<HistoryEntry>, String> {
@@ -24,12 +38,64 @@ pub fn clear_history(history: State<'_, Arc<HistoryManager>>) -> Result<(), Stri
 }
 
 #[tauri::command]
+pub fn get_whisper_models(manager: State<'_, Arc<WhisperModelManager>>) -> Vec<ModelStatus> {
+    let active_model = settings::get_settings().local_model;
+    [LocalModelId::Small, LocalModelId::Medium]
+        .into_iter()
+        .map(|id| manager.status(id, active_model))
+        .collect()
+}
+
+#[tauri::command]
+pub async fn download_whisper_model(
+    app: AppHandle,
+    manager: State<'_, Arc<WhisperModelManager>>,
+    id: LocalModelId,
+) -> Result<(), String> {
+    manager
+        .download_model(&app, id)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn cancel_whisper_download(
+    manager: State<'_, Arc<WhisperModelManager>>,
+    id: LocalModelId,
+) -> Result<(), String> {
+    manager
+        .cancel_download(id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn delete_whisper_model(
+    manager: State<'_, Arc<WhisperModelManager>>,
+    settings_mutation: State<'_, SettingsMutationLock>,
+    id: LocalModelId,
+) -> Result<(), String> {
+    let _settings_guard = settings_mutation.acquire();
+    if settings::get_settings().local_model == Some(id) {
+        return Err(
+            "Нельзя удалить активную модель. Сначала выберите другую модель или режим API"
+                .to_string(),
+        );
+    }
+    manager.delete_model(id).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn get_settings() -> AppSettings {
     settings::get_settings()
 }
 
 #[tauri::command]
-pub fn save_settings(app: AppHandle, settings: AppSettings) {
+pub fn save_settings(
+    app: AppHandle,
+    settings_mutation: State<'_, SettingsMutationLock>,
+    settings: AppSettings,
+) {
+    let _settings_guard = settings_mutation.acquire();
     let old_settings = settings::get_settings();
     settings::save_settings(&settings);
 
@@ -120,4 +186,31 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
     let state = EnigoState::new()?;
     app.manage(state);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_mutation_lock_serializes_mutations() {
+        let lock = Arc::new(SettingsMutationLock::default());
+        let first_guard = lock.acquire();
+        let second_lock = Arc::clone(&lock);
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let thread = std::thread::spawn(move || {
+            let _second_guard = second_lock.acquire();
+            done_tx.send(()).unwrap();
+        });
+
+        assert_eq!(
+            done_rx.recv_timeout(std::time::Duration::from_millis(50)),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        );
+        drop(first_guard);
+        done_rx
+            .recv_timeout(std::time::Duration::from_secs(1))
+            .unwrap();
+        thread.join().unwrap();
+    }
 }

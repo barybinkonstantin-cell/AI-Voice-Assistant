@@ -1,6 +1,9 @@
 use crate::settings::LocalModelId;
+use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
+use tauri::Emitter;
+use tokio::io::AsyncWriteExt;
 
 #[derive(serde::Deserialize, serde::Serialize)]
 struct VerificationReceipt {
@@ -145,6 +148,201 @@ fn model_downloaded_bytes(
         .unwrap_or(0)
 }
 
+fn resume_offset(existing_bytes: u64, expected_bytes: u64) -> anyhow::Result<u64> {
+    anyhow::ensure!(
+        existing_bytes <= expected_bytes,
+        "частичная загрузка больше ожидаемого размера модели"
+    );
+    Ok(existing_bytes)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DownloadResponseMode {
+    Append,
+    Restart,
+}
+
+const DOWNLOAD_SPACE_RESERVE_BYTES: u64 = 100 * 1024 * 1024;
+
+fn required_free_space(mode: DownloadResponseMode, expected_bytes: u64, offset: u64) -> u64 {
+    let download_bytes = match mode {
+        DownloadResponseMode::Append => expected_bytes - offset,
+        DownloadResponseMode::Restart => expected_bytes,
+    };
+    download_bytes.saturating_add(DOWNLOAD_SPACE_RESERVE_BYTES)
+}
+
+fn download_target_path<'a>(
+    mode: DownloadResponseMode,
+    partial_path: &'a std::path::Path,
+    restart_path: &'a std::path::Path,
+) -> &'a std::path::Path {
+    match mode {
+        DownloadResponseMode::Append => partial_path,
+        DownloadResponseMode::Restart => restart_path,
+    }
+}
+
+struct RestartFileCleanup {
+    path: std::path::PathBuf,
+    armed: bool,
+}
+
+impl RestartFileCleanup {
+    fn new(path: std::path::PathBuf) -> Self {
+        Self { path, armed: true }
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for RestartFileCleanup {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+#[derive(Debug)]
+struct DownloadCancelled;
+
+impl std::fmt::Display for DownloadCancelled {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Загрузка модели отменена")
+    }
+}
+
+impl std::error::Error for DownloadCancelled {}
+
+#[derive(Debug)]
+struct ModelIntegrityError(String);
+
+impl std::fmt::Display for ModelIntegrityError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ModelIntegrityError {}
+
+fn ensure_download_not_cancelled(
+    cancellation: &std::sync::atomic::AtomicBool,
+) -> anyhow::Result<()> {
+    if cancellation.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(DownloadCancelled.into());
+    }
+    Ok(())
+}
+
+async fn wait_for_download_cancellation(cancellation: &std::sync::atomic::AtomicBool) {
+    loop {
+        if cancellation.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+}
+
+async fn await_or_cancel<F>(
+    future: F,
+    cancellation: &std::sync::atomic::AtomicBool,
+) -> anyhow::Result<F::Output>
+where
+    F: std::future::Future,
+{
+    let cancellation_future = wait_for_download_cancellation(cancellation);
+    futures_util::pin_mut!(future);
+    futures_util::pin_mut!(cancellation_future);
+    match futures_util::future::select(future, cancellation_future).await {
+        futures_util::future::Either::Left((output, _)) => Ok(output),
+        futures_util::future::Either::Right(((), _)) => Err(DownloadCancelled.into()),
+    }
+}
+
+fn ensure_local_whisper_supported(supported: bool) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        supported,
+        "Локальный Whisper поддерживается только на Mac с Apple Silicon"
+    );
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CompletePartialOutcome {
+    Installed,
+    RetryFromStart,
+}
+
+fn download_response_mode(
+    offset: u64,
+    expected_bytes: u64,
+    status: reqwest::StatusCode,
+    content_range: Option<&str>,
+    content_length: Option<u64>,
+) -> anyhow::Result<DownloadResponseMode> {
+    if status == reqwest::StatusCode::OK {
+        return Ok(DownloadResponseMode::Restart);
+    }
+
+    anyhow::ensure!(
+        status == reqwest::StatusCode::PARTIAL_CONTENT,
+        "Не удалось скачать модель: HTTP {status}"
+    );
+    let content_range = content_range
+        .ok_or_else(|| anyhow::anyhow!("Ответ 206 не содержит заголовок Content-Range"))?;
+    let range_and_total = content_range
+        .strip_prefix("bytes ")
+        .ok_or_else(|| anyhow::anyhow!("Некорректный заголовок Content-Range"))?;
+    let (range, total) = range_and_total
+        .split_once('/')
+        .ok_or_else(|| anyhow::anyhow!("Некорректный заголовок Content-Range"))?;
+    let (start, end) = range
+        .split_once('-')
+        .ok_or_else(|| anyhow::anyhow!("Некорректный заголовок Content-Range"))?;
+    let start = start
+        .parse::<u64>()
+        .map_err(|_| anyhow::anyhow!("Некорректный заголовок Content-Range"))?;
+    let end = end
+        .parse::<u64>()
+        .map_err(|_| anyhow::anyhow!("Некорректный заголовок Content-Range"))?;
+    let total = total
+        .parse::<u64>()
+        .map_err(|_| anyhow::anyhow!("Некорректный заголовок Content-Range"))?;
+
+    anyhow::ensure!(
+        start == offset,
+        "Content-Range начинается с {start}, ожидалось {offset}"
+    );
+    anyhow::ensure!(
+        total == expected_bytes,
+        "Content-Range содержит размер {total}, ожидалось {expected_bytes}"
+    );
+    anyhow::ensure!(
+        end >= start && end < total,
+        "Content-Range содержит некорректные границы {start}-{end}/{total}"
+    );
+    if let Some(content_length) = content_length {
+        let range_length = end - start + 1;
+        anyhow::ensure!(
+            content_length == range_length,
+            "Content-Length равен {content_length}, ожидалось {range_length}"
+        );
+    }
+
+    Ok(if offset == 0 {
+        DownloadResponseMode::Restart
+    } else {
+        DownloadResponseMode::Append
+    })
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ModelStatus {
     pub id: LocalModelId,
@@ -153,6 +351,13 @@ pub struct ModelStatus {
     pub downloaded_bytes: u64,
     pub total_bytes: u64,
     pub supported: bool,
+}
+
+#[derive(Clone, serde::Serialize)]
+pub struct ModelDownloadProgress {
+    pub id: LocalModelId,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
 }
 
 pub struct WhisperModelManager {
@@ -180,12 +385,260 @@ impl WhisperModelManager {
         })
     }
 
-    pub(crate) fn model_operation_lock(&self, id: LocalModelId) -> std::sync::MutexGuard<'_, ()> {
+    fn model_operation_lock(&self, id: LocalModelId) -> std::sync::MutexGuard<'_, ()> {
         self.operation_locks
             .get(&id)
             .expect("operation lock exists for every local model")
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn begin_download(
+        &self,
+        id: LocalModelId,
+    ) -> anyhow::Result<std::sync::Arc<std::sync::atomic::AtomicBool>> {
+        let mut cancellations = self
+            .cancellations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        anyhow::ensure!(
+            !cancellations.contains_key(&id),
+            "Загрузка этой модели уже выполняется"
+        );
+
+        let token = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        cancellations.insert(id, std::sync::Arc::clone(&token));
+        Ok(token)
+    }
+
+    fn finish_download(
+        &self,
+        id: LocalModelId,
+        token: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) {
+        let mut cancellations = self
+            .cancellations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let token_is_current = cancellations
+            .get(&id)
+            .is_some_and(|current| std::sync::Arc::ptr_eq(current, token));
+        if token_is_current {
+            cancellations.remove(&id);
+        }
+    }
+
+    pub fn cancel_download(&self, id: LocalModelId) -> anyhow::Result<()> {
+        let cancellations = self
+            .cancellations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(token) = cancellations.get(&id) {
+            token.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        Ok(())
+    }
+
+    fn finalize_downloaded_file(
+        &self,
+        id: LocalModelId,
+        spec: &WhisperModelSpec,
+        cancellation: &std::sync::atomic::AtomicBool,
+        restart_path: Option<&std::path::Path>,
+    ) -> anyhow::Result<()> {
+        let _operation_guard = self.model_operation_lock(id);
+        let partial_path = self.partial_path(id);
+        let model_path = self.model_path(id);
+        ensure_download_not_cancelled(cancellation)?;
+        let source_path = restart_path.unwrap_or(&partial_path);
+        let source_file = std::fs::File::open(source_path)?;
+        let verified = verify_open_model_file_cancellable(source_file, spec, Some(cancellation))?;
+        ensure_model_path_matches(source_path, verified)?;
+        ensure_download_not_cancelled(cancellation)?;
+
+        if let Some(restart_path) = restart_path {
+            std::fs::rename(restart_path, &model_path)?;
+            ensure_model_path_matches(&model_path, verified)?;
+            let _ = std::fs::remove_file(&partial_path);
+        } else {
+            std::fs::rename(&partial_path, &model_path)?;
+        }
+
+        if !cancellation.load(std::sync::atomic::Ordering::SeqCst) {
+            cache_verification_receipt(&model_path, spec, verified);
+        }
+        Ok(())
+    }
+
+    fn finalize_existing_complete_partial(
+        &self,
+        id: LocalModelId,
+        spec: &WhisperModelSpec,
+        cancellation: &std::sync::atomic::AtomicBool,
+    ) -> anyhow::Result<CompletePartialOutcome> {
+        match self.finalize_downloaded_file(id, spec, cancellation, None) {
+            Ok(()) => Ok(CompletePartialOutcome::Installed),
+            Err(error) if error.downcast_ref::<ModelIntegrityError>().is_some() => {
+                let _operation_guard = self.model_operation_lock(id);
+                ensure_download_not_cancelled(cancellation)?;
+                match std::fs::remove_file(self.partial_path(id)) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error.into()),
+                }
+                Ok(CompletePartialOutcome::RetryFromStart)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    pub async fn download_model(
+        &self,
+        app: &tauri::AppHandle,
+        id: LocalModelId,
+    ) -> anyhow::Result<()> {
+        ensure_local_whisper_supported(local_whisper_supported())?;
+        let cancellation = self.begin_download(id)?;
+        let result = self.download_registered_model(app, id, &cancellation).await;
+        self.finish_download(id, &cancellation);
+        result
+    }
+
+    async fn download_registered_model(
+        &self,
+        app: &tauri::AppHandle,
+        id: LocalModelId,
+        cancellation: &std::sync::atomic::AtomicBool,
+    ) -> anyhow::Result<()> {
+        let spec = model_spec(id);
+        if self.status(id, None).installed {
+            return Ok(());
+        }
+
+        let partial = self.partial_path(id);
+        let existing = partial
+            .metadata()
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+        let mut offset = resume_offset(existing, spec.expected_bytes)?;
+        ensure_download_not_cancelled(cancellation)?;
+        if offset == spec.expected_bytes {
+            match self.finalize_existing_complete_partial(id, &spec, cancellation)? {
+                CompletePartialOutcome::Installed => return Ok(()),
+                CompletePartialOutcome::RetryFromStart => offset = 0,
+            }
+        }
+
+        let free = fs2::available_space(&self.models_dir)?;
+        if free < required_free_space(DownloadResponseMode::Append, spec.expected_bytes, offset) {
+            anyhow::bail!("Недостаточно места для загрузки модели");
+        }
+
+        let mut request = reqwest::Client::new().get(spec.download_url);
+        if offset > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        }
+        let response = await_or_cancel(request.send(), cancellation).await??;
+        let content_range = response
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .map(|value| {
+                value
+                    .to_str()
+                    .map_err(|_| anyhow::anyhow!("Некорректный заголовок Content-Range"))
+            })
+            .transpose()?;
+        let content_length = response
+            .headers()
+            .get(reqwest::header::CONTENT_LENGTH)
+            .map(|value| {
+                value
+                    .to_str()
+                    .map_err(|_| anyhow::anyhow!("Некорректный заголовок Content-Length"))?
+                    .parse::<u64>()
+                    .map_err(|_| anyhow::anyhow!("Некорректный заголовок Content-Length"))
+            })
+            .transpose()?;
+        let response_mode = download_response_mode(
+            offset,
+            spec.expected_bytes,
+            response.status(),
+            content_range,
+            content_length,
+        )?;
+        ensure_download_not_cancelled(cancellation)?;
+
+        if response_mode == DownloadResponseMode::Restart {
+            let free = fs2::available_space(&self.models_dir)?;
+            if free < required_free_space(response_mode, spec.expected_bytes, offset) {
+                anyhow::bail!("Недостаточно места для повторной загрузки модели");
+            }
+        }
+
+        let restart_path = self.restart_path(id);
+        let target_path = download_target_path(response_mode, &partial, &restart_path);
+        let mut restart_cleanup = (response_mode == DownloadResponseMode::Restart)
+            .then(|| RestartFileCleanup::new(restart_path.clone()));
+        let mut open_options = tokio::fs::OpenOptions::new();
+        open_options.create(true).write(true);
+        let mut downloaded_bytes = match response_mode {
+            DownloadResponseMode::Append => {
+                open_options.append(true);
+                offset
+            }
+            DownloadResponseMode::Restart => {
+                open_options.truncate(true);
+                0
+            }
+        };
+        ensure_download_not_cancelled(cancellation)?;
+        let mut download_file =
+            await_or_cancel(open_options.open(target_path), cancellation).await??;
+        let mut chunks = response.bytes_stream();
+
+        loop {
+            let next_chunk = await_or_cancel(chunks.next(), cancellation).await?;
+            let Some(chunk) = next_chunk else {
+                break;
+            };
+            let chunk = chunk?;
+            ensure_download_not_cancelled(cancellation)?;
+            let next_downloaded = downloaded_bytes
+                .checked_add(chunk.len() as u64)
+                .ok_or_else(|| anyhow::anyhow!("Размер загружаемой модели переполнен"))?;
+            anyhow::ensure!(
+                next_downloaded <= spec.expected_bytes,
+                "Сервер вернул больше данных, чем ожидаемый размер модели"
+            );
+
+            await_or_cancel(download_file.write_all(&chunk), cancellation).await??;
+            downloaded_bytes = next_downloaded;
+            app.emit(
+                "model-download-progress",
+                ModelDownloadProgress {
+                    id,
+                    downloaded_bytes,
+                    total_bytes: spec.expected_bytes,
+                },
+            )?;
+
+            ensure_download_not_cancelled(cancellation)?;
+        }
+
+        await_or_cancel(download_file.flush(), cancellation).await??;
+        await_or_cancel(download_file.sync_all(), cancellation).await??;
+        drop(download_file);
+        ensure_download_not_cancelled(cancellation)?;
+        self.finalize_downloaded_file(
+            id,
+            &spec,
+            cancellation,
+            restart_cleanup.as_ref().map(RestartFileCleanup::path),
+        )?;
+        if let Some(cleanup) = &mut restart_cleanup {
+            cleanup.disarm();
+        }
+        Ok(())
     }
 
     pub fn model_path(&self, id: LocalModelId) -> std::path::PathBuf {
@@ -195,6 +648,11 @@ impl WhisperModelManager {
     pub fn partial_path(&self, id: LocalModelId) -> std::path::PathBuf {
         self.models_dir
             .join(format!("{}.partial", model_spec(id).file_name))
+    }
+
+    fn restart_path(&self, id: LocalModelId) -> std::path::PathBuf {
+        self.models_dir
+            .join(format!("{}.restart", model_spec(id).file_name))
     }
 
     pub fn status(&self, id: LocalModelId, active_model: Option<LocalModelId>) -> ModelStatus {
@@ -217,10 +675,19 @@ impl WhisperModelManager {
     }
 
     pub fn delete_model(&self, id: LocalModelId) -> anyhow::Result<()> {
+        let _cancellations_guard = self
+            .cancellations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        anyhow::ensure!(
+            !_cancellations_guard.contains_key(&id),
+            "Нельзя удалить модель, пока идёт загрузка"
+        );
         let _operation_guard = self.model_operation_lock(id);
         for path in [
             self.model_path(id),
             self.partial_path(id),
+            self.restart_path(id),
             receipt_path(&self.model_path(id)),
         ] {
             match std::fs::remove_file(path) {
@@ -237,18 +704,33 @@ fn verify_open_model_file(
     file: std::fs::File,
     spec: &WhisperModelSpec,
 ) -> anyhow::Result<ModelFileMetadata> {
+    verify_open_model_file_cancellable(file, spec, None)
+}
+
+fn verify_open_model_file_cancellable(
+    file: std::fs::File,
+    spec: &WhisperModelSpec,
+    cancellation: Option<&std::sync::atomic::AtomicBool>,
+) -> anyhow::Result<ModelFileMetadata> {
+    if let Some(cancellation) = cancellation {
+        ensure_download_not_cancelled(cancellation)?;
+    }
     let before = model_file_metadata(&file)?;
-    anyhow::ensure!(
-        before.bytes == spec.expected_bytes,
-        "неверный размер модели: ожидалось {} байт, получено {}",
-        spec.expected_bytes,
-        before.bytes,
-    );
+    if before.bytes != spec.expected_bytes {
+        return Err(ModelIntegrityError(format!(
+            "неверный размер модели: ожидалось {} байт, получено {}",
+            spec.expected_bytes, before.bytes,
+        ))
+        .into());
+    }
 
     let mut reader = std::io::BufReader::new(file);
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
+        if let Some(cancellation) = cancellation {
+            ensure_download_not_cancelled(cancellation)?;
+        }
         let bytes_read = reader.read(&mut buffer)?;
         if bytes_read == 0 {
             break;
@@ -257,13 +739,18 @@ fn verify_open_model_file(
     }
     let after = model_file_metadata(reader.get_ref())?;
     ensure_model_file_unchanged(before, after)?;
+    if let Some(cancellation) = cancellation {
+        ensure_download_not_cancelled(cancellation)?;
+    }
 
     let actual_sha256 = format!("{:x}", hasher.finalize());
-    anyhow::ensure!(
-        actual_sha256 == spec.sha256,
-        "неверный SHA-256 модели: ожидалось {}, получено {actual_sha256}",
-        spec.sha256
-    );
+    if actual_sha256 != spec.sha256 {
+        return Err(ModelIntegrityError(format!(
+            "неверный SHA-256 модели: ожидалось {}, получено {actual_sha256}",
+            spec.sha256
+        ))
+        .into());
+    }
 
     Ok(after)
 }
@@ -283,7 +770,18 @@ fn verify_model_file_with_receipt(
 
     let file = std::fs::File::open(path)?;
     let verified = verify_open_model_file(file, spec)?;
-    write_verification_receipt(path, spec, verified)
+    cache_verification_receipt(path, spec, verified);
+    Ok(())
+}
+
+fn cache_verification_receipt(
+    path: &std::path::Path,
+    spec: &WhisperModelSpec,
+    verified: ModelFileMetadata,
+) {
+    if let Err(error) = write_verification_receipt(path, spec, verified) {
+        log::warn!("Не удалось сохранить кэш проверки Whisper-модели: {error}");
+    }
 }
 
 pub struct WhisperModelSpec {
@@ -342,6 +840,335 @@ mod tests {
             expected_bytes: 5,
             sha256,
         }
+    }
+
+    #[test]
+    fn resume_uses_existing_partial_length() {
+        assert_eq!(resume_offset(0, 487_601_967).unwrap(), 0);
+        assert_eq!(resume_offset(12_345, 487_601_967).unwrap(), 12_345);
+    }
+
+    #[test]
+    fn resume_rejects_partial_larger_than_model() {
+        assert!(resume_offset(500_000_000, 487_601_967).is_err());
+    }
+
+    #[test]
+    fn response_mode_appends_matching_partial_content() {
+        assert_eq!(
+            download_response_mode(
+                12_345,
+                487_601_967,
+                reqwest::StatusCode::PARTIAL_CONTENT,
+                Some("bytes 12345-487601966/487601967"),
+                Some(487_589_622),
+            )
+            .unwrap(),
+            DownloadResponseMode::Append
+        );
+    }
+
+    #[test]
+    fn response_mode_restarts_when_server_ignores_range() {
+        assert_eq!(
+            download_response_mode(12_345, 487_601_967, reqwest::StatusCode::OK, None, None)
+                .unwrap(),
+            DownloadResponseMode::Restart
+        );
+    }
+
+    #[test]
+    fn response_mode_rejects_wrong_content_range_start() {
+        let error = download_response_mode(
+            12_345,
+            487_601_967,
+            reqwest::StatusCode::PARTIAL_CONTENT,
+            Some("bytes 0-487601966/487601967"),
+            Some(487_601_967),
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("Content-Range"));
+    }
+
+    #[test]
+    fn response_mode_rejects_partial_content_without_range() {
+        let error = download_response_mode(
+            12_345,
+            487_601_967,
+            reqwest::StatusCode::PARTIAL_CONTENT,
+            None,
+            None,
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("Content-Range"));
+    }
+
+    #[test]
+    fn response_mode_rejects_malformed_content_range() {
+        for content_range in [
+            "items 12345-487601966/487601967",
+            "bytes nope-487601966/487601967",
+            "bytes 12345-nope/487601967",
+            "bytes 12345-487601966/nope",
+        ] {
+            assert!(download_response_mode(
+                12_345,
+                487_601_967,
+                reqwest::StatusCode::PARTIAL_CONTENT,
+                Some(content_range),
+                None,
+            )
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn response_mode_rejects_invalid_content_range_bounds_and_total() {
+        for content_range in [
+            "bytes 12345-12344/487601967",
+            "bytes 12345-487601967/487601967",
+            "bytes 12345-487601966/999999999",
+        ] {
+            assert!(download_response_mode(
+                12_345,
+                487_601_967,
+                reqwest::StatusCode::PARTIAL_CONTENT,
+                Some(content_range),
+                None,
+            )
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn response_mode_rejects_wrong_partial_content_length() {
+        let error = download_response_mode(
+            12_345,
+            487_601_967,
+            reqwest::StatusCode::PARTIAL_CONTENT,
+            Some("bytes 12345-487601966/487601967"),
+            Some(1),
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("Content-Length"));
+    }
+
+    #[test]
+    fn response_mode_restarts_for_valid_partial_content_from_zero() {
+        assert_eq!(
+            download_response_mode(
+                0,
+                487_601_967,
+                reqwest::StatusCode::PARTIAL_CONTENT,
+                Some("bytes 0-487601966/487601967"),
+                Some(487_601_967),
+            )
+            .unwrap(),
+            DownloadResponseMode::Restart
+        );
+    }
+
+    #[test]
+    fn response_mode_rejects_other_success_statuses() {
+        assert!(download_response_mode(
+            0,
+            487_601_967,
+            reqwest::StatusCode::NO_CONTENT,
+            None,
+            None,
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn quality_restart_uses_temporary_target_and_cleanup_preserves_partial() {
+        let dir = temp_model_dir("restart-target");
+        std::fs::create_dir_all(&dir).unwrap();
+        let partial_path = dir.join("model.partial");
+        let restart_path = dir.join("model.restart");
+        std::fs::write(&partial_path, b"old partial").unwrap();
+        std::fs::write(&restart_path, b"new restart").unwrap();
+
+        assert_eq!(
+            download_target_path(DownloadResponseMode::Restart, &partial_path, &restart_path),
+            restart_path
+        );
+        assert_eq!(
+            download_target_path(DownloadResponseMode::Append, &partial_path, &restart_path),
+            partial_path
+        );
+
+        {
+            let _cleanup = RestartFileCleanup::new(restart_path.clone());
+        }
+        assert_eq!(std::fs::read(&partial_path).unwrap(), b"old partial");
+        assert!(!restart_path.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn quality_restart_requires_space_for_full_second_file() {
+        assert_eq!(
+            required_free_space(DownloadResponseMode::Append, 1_000, 400),
+            600 + DOWNLOAD_SPACE_RESERVE_BYTES
+        );
+        assert_eq!(
+            required_free_space(DownloadResponseMode::Restart, 1_000, 400),
+            1_000 + DOWNLOAD_SPACE_RESERVE_BYTES
+        );
+    }
+
+    #[test]
+    fn quality_corrupt_complete_partial_is_removed_for_clean_retry() {
+        let dir = temp_model_dir("corrupt-complete-retry");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let spec =
+            tiny_model_spec("ec654fac9599f62e79e2706abef23dfb7c07c08185aa86db4d8695f0b718d1b3");
+        let partial_path = manager.partial_path(LocalModelId::Small);
+        std::fs::write(&partial_path, b"bad!!").unwrap();
+        let cancellation = std::sync::atomic::AtomicBool::new(false);
+
+        let outcome = manager
+            .finalize_existing_complete_partial(LocalModelId::Small, &spec, &cancellation)
+            .unwrap();
+
+        assert_eq!(outcome, CompletePartialOutcome::RetryFromStart);
+        assert!(!partial_path.exists());
+        assert!(!manager.model_path(LocalModelId::Small).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn quality_cancelled_complete_partial_is_preserved() {
+        let dir = temp_model_dir("cancelled-complete");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let spec =
+            tiny_model_spec("ec654fac9599f62e79e2706abef23dfb7c07c08185aa86db4d8695f0b718d1b3");
+        let partial_path = manager.partial_path(LocalModelId::Small);
+        std::fs::write(&partial_path, b"valid").unwrap();
+        let cancellation = std::sync::atomic::AtomicBool::new(true);
+
+        let error = manager
+            .finalize_existing_complete_partial(LocalModelId::Small, &spec, &cancellation)
+            .unwrap_err();
+
+        assert!(error.to_string().contains("отменена"));
+        assert!(partial_path.exists());
+        assert!(!manager.model_path(LocalModelId::Small).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn quality_platform_guard_rejects_unsupported_host() {
+        let error = ensure_local_whisper_supported(false).unwrap_err();
+        assert!(error.to_string().contains("Apple Silicon"));
+    }
+
+    #[test]
+    fn quality_receipt_cache_failure_does_not_invalidate_model() {
+        let dir = temp_model_dir("receipt-cache-failure");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tiny-model.bin");
+        std::fs::write(&path, b"valid").unwrap();
+        let spec =
+            tiny_model_spec("ec654fac9599f62e79e2706abef23dfb7c07c08185aa86db4d8695f0b718d1b3");
+        std::fs::create_dir(receipt_path(&path)).unwrap();
+
+        verify_model_file_with_receipt(&path, &spec).unwrap();
+        verify_model_file_with_receipt(&path, &spec).unwrap();
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn quality_finalize_succeeds_when_receipt_cache_cannot_be_written() {
+        let dir = temp_model_dir("finalize-receipt-cache-failure");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let spec =
+            tiny_model_spec("ec654fac9599f62e79e2706abef23dfb7c07c08185aa86db4d8695f0b718d1b3");
+        let partial_path = manager.partial_path(LocalModelId::Small);
+        let model_path = manager.model_path(LocalModelId::Small);
+        std::fs::write(&partial_path, b"valid").unwrap();
+        std::fs::create_dir(receipt_path(&model_path)).unwrap();
+        let cancellation = std::sync::atomic::AtomicBool::new(false);
+
+        manager
+            .finalize_downloaded_file(LocalModelId::Small, &spec, &cancellation, None)
+            .unwrap();
+
+        assert_eq!(std::fs::read(model_path).unwrap(), b"valid");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn download_state_rejects_duplicate_registration_and_cleans_up() {
+        let dir = temp_model_dir("duplicate-download");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let token = manager.begin_download(LocalModelId::Small).unwrap();
+
+        let error = manager.begin_download(LocalModelId::Small).unwrap_err();
+        assert!(error.to_string().contains("уже выполняется"));
+
+        manager.finish_download(LocalModelId::Small, &token);
+        let next_token = manager.begin_download(LocalModelId::Small).unwrap();
+        manager.finish_download(LocalModelId::Small, &next_token);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn download_state_cancel_is_idempotent() {
+        let dir = temp_model_dir("cancel-download");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let token = manager.begin_download(LocalModelId::Small).unwrap();
+
+        manager.cancel_download(LocalModelId::Small).unwrap();
+        manager.cancel_download(LocalModelId::Small).unwrap();
+
+        assert!(token.load(std::sync::atomic::Ordering::SeqCst));
+        manager.finish_download(LocalModelId::Small, &token);
+        manager.cancel_download(LocalModelId::Small).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn download_state_blocks_delete_while_active() {
+        let dir = temp_model_dir("delete-active-download");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let partial_path = manager.partial_path(LocalModelId::Small);
+        std::fs::write(&partial_path, b"partial").unwrap();
+        let token = manager.begin_download(LocalModelId::Small).unwrap();
+
+        let error = manager.delete_model(LocalModelId::Small).unwrap_err();
+
+        assert!(error.to_string().contains("идёт загрузка"));
+        assert!(partial_path.exists());
+        manager.finish_download(LocalModelId::Small, &token);
+        manager.delete_model(LocalModelId::Small).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn finalize_complete_partial_moves_file_and_writes_receipt() {
+        let dir = temp_model_dir("finalize-partial");
+        let manager = WhisperModelManager::new_in_dir(dir.clone()).unwrap();
+        let spec =
+            tiny_model_spec("ec654fac9599f62e79e2706abef23dfb7c07c08185aa86db4d8695f0b718d1b3");
+        let partial_path = manager.partial_path(LocalModelId::Small);
+        let model_path = manager.model_path(LocalModelId::Small);
+        std::fs::write(&partial_path, b"valid").unwrap();
+        let cancellation = std::sync::atomic::AtomicBool::new(false);
+
+        manager
+            .finalize_downloaded_file(LocalModelId::Small, &spec, &cancellation, None)
+            .unwrap();
+
+        assert!(!partial_path.exists());
+        assert_eq!(std::fs::read(&model_path).unwrap(), b"valid");
+        assert!(receipt_path(&model_path).exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
