@@ -9,6 +9,7 @@ mod settings;
 mod sound;
 pub mod text_processing;
 mod transcribe;
+mod whisper_models;
 
 use history::HistoryManager;
 use recorder::{downsample_audio, encode_wav, AudioRecorder};
