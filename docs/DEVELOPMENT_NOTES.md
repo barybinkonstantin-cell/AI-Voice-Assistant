@@ -1,5 +1,23 @@
 # Development Notes
 
+## 2026-08-02 — universal macOS-установщик 1.29.0
+
+### Что сделано
+
+- Добавлена настройка сборки для macOS 13+: она синхронизирует Rust-линковку с Tauri и подключает системную библиотеку Apple `compiler-rt`, нужную Metal-ускорению Whisper.
+- Собран универсальный установщик для Apple Silicon и Intel: `release/Голосовая клавиатура_1.29.0_universal.dmg`.
+- Локальный Whisper официально требует Apple Silicon и macOS 13 или новее. API-режим по-прежнему доступен на Intel Mac.
+
+### Проверки
+
+- `cargo fmt -- --check`: успешно.
+- `cargo build --release --target aarch64-apple-darwin`: успешно.
+- `npm run tauri build -- --target universal-apple-darwin --bundles dmg,app`: успешно.
+- `hdiutil verify`: образ DMG корректен.
+- `codesign --verify --deep --strict`: приложение имеет корректную ad-hoc подпись.
+- `lipo -archs`: внутри установщика есть `x86_64` и `arm64`.
+- SHA-256: `9f23ca1e7f0411a1685cae1f7104e8dac5cc694bf95b33a33781fb36cdf261e5`.
+
 ## 2026-08-02 — версия 1.29 и подпись разработчика
 
 ### Что сделано

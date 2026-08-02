@@ -1,0 +1,11 @@
+# Локальный Whisper собирается с Metal, которому требуется macOS 13 или новее.
+# Передаём это требование и линкеру Rust, чтобы оно совпадало с настройкой Tauri.
+[target.aarch64-apple-darwin]
+rustflags = [
+  "-C", "link-arg=-mmacosx-version-min=13.0",
+]
+
+[target.x86_64-apple-darwin]
+rustflags = [
+  "-C", "link-arg=-mmacosx-version-min=13.0",
+]
