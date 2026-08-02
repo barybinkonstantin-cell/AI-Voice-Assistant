@@ -8,6 +8,7 @@ import { ProviderSelector } from "./components/ProviderSelector";
 import { WhisperModelSettings } from "./components/WhisperModelSettings";
 
 type View = "onboarding" | "history" | "settings";
+type OnboardingPath = "local" | "openai";
 
 const APP_NAME = "Голосовая клавиатура";
 const isMac = navigator.userAgent.includes("Mac");
@@ -316,6 +317,7 @@ function App() {
   const [apiKeyStatus, setApiKeyStatus] = useState<"untested" | "testing" | "ok" | "error">("untested");
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const [whisperModels, setWhisperModels] = useState<WhisperModelStatus[]>([]);
+  const [onboardingPath, setOnboardingPath] = useState<OnboardingPath>("openai");
 
   const loadHistory = useCallback(async () => {
     const entries = await invoke<HistoryEntry[]>("get_history");
@@ -325,8 +327,10 @@ function App() {
   const loadSettings = useCallback(async () => {
     const s = await invoke<AppSettings>("get_settings");
     setSettings(s);
-    const key = activeApiKey(s);
-    if (!key) setView("onboarding");
+    if (!s.onboarding_completed) {
+      setOnboardingPath(s.transcription_provider);
+      setView("onboarding");
+    }
   }, []);
 
   const loadMicrophones = useCallback(async () => {
@@ -489,7 +493,11 @@ function App() {
 
   // Onboarding
   if (view === "onboarding" && settings) {
-    const canProceed = apiKeyStatus === "ok" && microphoneOk && (isMac ? accessibilityOk : true);
+    const models = whisperModels;
+    const providerReady = settings.transcription_provider === "local"
+      ? models.some(m => m.installed && m.active)
+      : apiKeyStatus === "ok";
+    const canProceed = providerReady && microphoneOk && (isMac ? accessibilityOk : true);
     const microphoneSelectionStep = isMac ? 4 : 3;
     const shortcutStep = isMac ? 5 : 4;
     const textModeStep = isMac ? 6 : 5;
@@ -504,21 +512,70 @@ function App() {
         </div>
 
         <div className="space-y-5">
-          {/* Step 1: OpenAI API key */}
+          {/* Step 1: Transcription path */}
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>1</span>
-              <span className="text-sm font-medium">Ключ OpenAI API</span>
-              {apiKeyStatus === "ok" && <span style={{ color: "#34c759" }}>&#10003;</span>}
+              <span className="text-sm font-medium">Способ распознавания</span>
             </div>
-            <ConnectionSettings
-              settings={settings}
-              onChange={updateConnectionSettings}
-              onTest={testConnection}
-              apiKeyStatus={apiKeyStatus}
-              apiKeyError={apiKeyError}
-              primaryTestButton
-            />
+            <div className="provider-selector" role="group" aria-label="Способ распознавания">
+              <button
+                type="button"
+                className={`provider-selector__button ${onboardingPath === "local" ? "provider-selector__button--active" : ""}`}
+                onClick={() => {
+                  setOnboardingPath("local");
+                  setApiKeyStatus("untested");
+                }}
+              >
+                Работать локально
+              </button>
+              <button
+                type="button"
+                className={`provider-selector__button ${onboardingPath === "openai" ? "provider-selector__button--active" : ""}`}
+                onClick={() => {
+                  setOnboardingPath("openai");
+                  setSettings({ ...settings, transcription_provider: "openai" });
+                }}
+              >
+                Подключить OpenAI API
+              </button>
+            </div>
+            <div className="mt-3">
+              {onboardingPath === "local" ? (
+                <WhisperModelSettings
+                  models={whisperModels}
+                  activeModel={settings.local_model}
+                  onModelsChange={setWhisperModels}
+                  onSelect={(local_model) => {
+                    setWhisperModels((current) => current.map((model) => ({
+                      ...model,
+                      active: model.id === local_model,
+                    })));
+                    setSettings({
+                      ...settings,
+                      local_model,
+                      transcription_provider: "local",
+                      processing_mode: "as_spoken",
+                    });
+                  }}
+                  onFallbackToOpenAi={async () => {
+                    const nextSettings = { ...settings, transcription_provider: "openai" as const, local_model: null };
+                    await invoke("save_settings", { settings: nextSettings });
+                    setSettings(nextSettings);
+                    setOnboardingPath("openai");
+                  }}
+                />
+              ) : (
+                <ConnectionSettings
+                  settings={settings}
+                  onChange={updateConnectionSettings}
+                  onTest={testConnection}
+                  apiKeyStatus={apiKeyStatus}
+                  apiKeyError={apiKeyError}
+                  primaryTestButton
+                />
+              )}
+            </div>
           </div>
 
           {/* Step 2: Microphone permission */}
@@ -609,8 +666,10 @@ function App() {
         </div>
 
         <button
-          onClick={() => {
-            saveSettings();
+          onClick={async () => {
+            const nextSettings = { ...settings, onboarding_completed: true };
+            await invoke("save_settings", { settings: nextSettings });
+            setSettings(nextSettings);
             setView("history");
           }}
           disabled={!canProceed}

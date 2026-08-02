@@ -40,6 +40,7 @@ export interface AppSettings {
   model: string;
   transcription_provider: TranscriptionProvider;
   local_model: LocalModelId | null;
+  onboarding_completed: boolean;
   selected_microphone: string | null;
   shortcut: string;
   processing_mode: ProcessingMode;

@@ -33,6 +33,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub local_model: Option<LocalModelId>,
     #[serde(default)]
+    pub onboarding_completed: bool,
+    #[serde(default)]
     pub selected_microphone: Option<String>,
     #[serde(default = "default_shortcut")]
     pub shortcut: String,
@@ -66,6 +68,7 @@ impl Default for AppSettings {
             model: default_model(),
             transcription_provider: TranscriptionProvider::Openai,
             local_model: None,
+            onboarding_completed: false,
             selected_microphone: None,
             shortcut: default_shortcut(),
             processing_mode: default_processing_mode(),
@@ -97,10 +100,22 @@ fn settings_path() -> PathBuf {
     crate::data_dir().join("settings.json")
 }
 
+fn parse_settings_json(content: &str) -> Result<AppSettings, serde_json::Error> {
+    let value: serde_json::Value = serde_json::from_str(content)?;
+    let onboarding_completed_was_saved = value.get("onboarding_completed").is_some();
+    let mut settings: AppSettings = serde_json::from_value(value)?;
+
+    if !onboarding_completed_was_saved && !settings.api_key.trim().is_empty() {
+        settings.onboarding_completed = true;
+    }
+
+    Ok(settings)
+}
+
 pub fn get_settings() -> AppSettings {
     let path = settings_path();
     match std::fs::read_to_string(&path) {
-        Ok(content) => serde_json::from_str::<AppSettings>(&content).unwrap_or_default(),
+        Ok(content) => parse_settings_json(&content).unwrap_or_default(),
         Err(_) => AppSettings::default(),
     }
 }
@@ -124,6 +139,7 @@ mod tests {
 
         assert_eq!(settings.api_key, "");
         assert_eq!(settings.model, MODEL_GPT_4O_TRANSCRIBE);
+        assert!(!settings.onboarding_completed);
         assert_eq!(settings.selected_microphone, None);
         assert_eq!(settings.shortcut, "");
         assert_eq!(settings.processing_mode, "as_spoken");
@@ -151,6 +167,15 @@ mod tests {
             TranscriptionProvider::Openai
         );
         assert_eq!(settings.local_model, None);
+    }
+
+    #[test]
+    fn existing_key_marks_legacy_onboarding_complete() {
+        let settings =
+            parse_settings_json(r#"{"api_key":"sk-existing","model":"gpt-4o-transcribe"}"#)
+                .unwrap();
+
+        assert!(settings.onboarding_completed);
     }
 
     #[test]
