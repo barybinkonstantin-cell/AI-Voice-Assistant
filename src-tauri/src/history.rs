@@ -216,6 +216,20 @@ impl HistoryManager {
         Ok(())
     }
 
+    pub fn update_failed_entry_error(&self, id: i64, error_message: &str) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        let text = format!("[Error: {error_message}]");
+        let changed = conn.execute(
+            "UPDATE transcriptions SET text = ?1, error_message = ?2
+             WHERE id = ?3 AND status = 'failed'",
+            rusqlite::params![text, error_message, id],
+        )?;
+        if changed == 0 {
+            anyhow::bail!("Не найдена неудачная запись для повторного распознавания");
+        }
+        Ok(())
+    }
+
     pub fn clear_pending_audio_paths(&self, paths: &[PathBuf]) -> Result<()> {
         let conn = self.conn.lock().unwrap();
         for path in paths {
@@ -328,5 +342,26 @@ mod tests {
 
         assert_eq!(entry.status, "failed");
         assert!(entry.can_retry);
+    }
+
+    #[test]
+    fn retry_failure_updates_only_existing_failed_entry_error() {
+        let history = HistoryManager::new_in_dir(temp_history_dir("retry-error")).unwrap();
+        let entry = history
+            .add_failed_entry("Первая ошибка", "/safe/pending/1.wav", Some(1000))
+            .unwrap();
+
+        history
+            .update_failed_entry_error(entry.id, "Повторная ошибка")
+            .unwrap();
+
+        let updated = history.get_entries().unwrap();
+        assert_eq!(updated.len(), 1);
+        assert_eq!(updated[0].status, "failed");
+        assert_eq!(
+            updated[0].error_message.as_deref(),
+            Some("Повторная ошибка")
+        );
+        assert!(updated[0].can_retry);
     }
 }

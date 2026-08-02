@@ -171,6 +171,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_history,
             commands::delete_history_entry,
+            commands::retry_transcription,
             commands::clear_history,
             commands::get_whisper_models,
             commands::download_whisper_model,

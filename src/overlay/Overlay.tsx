@@ -3,7 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-type OverlayState = "recording" | "transcribing";
+type OverlayState = "recording" | "api" | "retry" | "fallback" | "local";
+
+const stageLabels: Record<Exclude<OverlayState, "recording">, string> = {
+  api: "Распознаю через API…",
+  retry: "Повторяю запрос…",
+  fallback: "Перехожу на локальный режим…",
+  local: "Распознаю локально…",
+};
 
 const COL_WIDTH = 3;
 const COL_GAP = 2;
@@ -25,11 +32,15 @@ function Overlay() {
       levelRef.current = e.payload;
     });
     const unlisten2 = listen("transcribing", () => {
-      setState("transcribing");
+      setState("api");
+    });
+    const unlisten3 = listen<Exclude<OverlayState, "recording">>("transcription-stage", (e) => {
+      setState(e.payload);
     });
     return () => {
       unlisten1.then((f) => f());
       unlisten2.then((f) => f());
+      unlisten3.then((f) => f());
     };
   }, []);
 
@@ -127,13 +138,10 @@ function Overlay() {
 
   return (
     <div className="overlay-body" onPointerDown={handlePointerDown}>
-      {state === "transcribing" ? (
-        <div className="transcribing-dots" style={{ width: 280, height: CANVAS_HEIGHT }}>
-          <span className="dot" />
-          <span className="dot" />
-          <span className="dot" />
-          <span className="dot" />
-          <span className="dot" />
+      {state !== "recording" ? (
+        <div className="transcribing-status" style={{ width: 280, height: CANVAS_HEIGHT }}>
+          <span className="transcribing-spinner" aria-hidden="true" />
+          <span>{stageLabels[state]}</span>
         </div>
       ) : (
         <canvas

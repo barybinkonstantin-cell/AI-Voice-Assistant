@@ -314,6 +314,9 @@ function App() {
   const [accessibilityOk, setAccessibilityOk] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pasteFallbackMsg, setPasteFallbackMsg] = useState<string | null>(null);
+  const [fallbackMsg, setFallbackMsg] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   const [apiKeyStatus, setApiKeyStatus] = useState<"untested" | "testing" | "ok" | "error">("untested");
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const [whisperModels, setWhisperModels] = useState<WhisperModelStatus[]>([]);
@@ -391,10 +394,20 @@ function App() {
       setPasteFallbackMsg("Текст скопирован в буфер обмена. Вставьте его вручную.");
       setTimeout(() => setPasteFallbackMsg(null), 5000);
     });
+    const unlistenFallbackUsed = listen<string>("local-fallback-used", () => {
+      if (fallbackTimerRef.current !== null) clearTimeout(fallbackTimerRef.current);
+      setFallbackMsg("API был недоступен — текст распознан локально");
+      fallbackTimerRef.current = window.setTimeout(() => {
+        setFallbackMsg(null);
+        fallbackTimerRef.current = null;
+      }, 5000);
+    });
     return () => {
       unlisten1.then((f) => f());
       unlisten2.then((f) => f());
       unlistenPasteFailed.then((f) => f());
+      unlistenFallbackUsed.then((f) => f());
+      if (fallbackTimerRef.current !== null) clearTimeout(fallbackTimerRef.current);
     };
   }, [loadHistory, loadSettings, loadMicrophones, loadWhisperModels, checkPermissions]);
 
@@ -431,6 +444,18 @@ function App() {
   const deleteEntry = async (id: number) => {
     await invoke("delete_history_entry", { id });
     setHistory((h) => h.filter((e) => e.id !== id));
+  };
+
+  const retryEntry = async (id: number) => {
+    setRetryingId(id);
+    try {
+      await invoke("retry_transcription", { id });
+    } catch (error) {
+      setErrorMsg(String(error));
+    } finally {
+      await loadHistory();
+      setRetryingId(null);
+    }
   };
 
   const saveSettings = async () => {
@@ -839,6 +864,11 @@ function App() {
           {pasteFallbackMsg}
         </div>
       )}
+      {fallbackMsg && (
+        <div className="mb-3 px-3 py-2 rounded-lg text-xs" style={{ background: "#34c75920", border: "1px solid #34c75940", color: "#34c759" }}>
+          {fallbackMsg}
+        </div>
+      )}
 
       {history.length === 0 ? (
         <p className="text-center py-8 text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -851,7 +881,7 @@ function App() {
       ) : (
         <div className="space-y-2">
           {history.map((entry) => {
-            const isFailed = entry.text.startsWith("[Error:");
+            const isFailed = entry.status === "failed";
             return (
             <div key={entry.id} className="rounded-lg p-3" style={{ background: "var(--card)", border: isFailed ? "1px solid #ff453a40" : "1px solid var(--border)" }}>
               {isFailed ? (
@@ -883,6 +913,21 @@ function App() {
                   </span>
                 </div>
                 <div className="flex gap-0.5">
+                  {isFailed && entry.can_retry && (
+                    <button
+                      onClick={() => retryEntry(entry.id)}
+                      disabled={retryingId === entry.id}
+                      className="px-2 py-1 rounded-md text-xs"
+                      style={{
+                        color: "var(--accent)",
+                        background: "transparent",
+                        opacity: retryingId === entry.id ? 0.6 : 1,
+                        cursor: retryingId === entry.id ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {retryingId === entry.id ? "Повторяю…" : "Повторить"}
+                    </button>
+                  )}
                   {!isFailed && (
                   <IconBtn onClick={() => copyText(entry.text, entry.id)} title="Копировать" accent={copied === entry.id}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
