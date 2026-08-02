@@ -174,11 +174,13 @@ fn required_free_space(mode: DownloadResponseMode, expected_bytes: u64, offset: 
 
 fn download_target_path<'a>(
     mode: DownloadResponseMode,
+    offset: u64,
     partial_path: &'a std::path::Path,
     restart_path: &'a std::path::Path,
 ) -> &'a std::path::Path {
     match mode {
         DownloadResponseMode::Append => partial_path,
+        DownloadResponseMode::Restart if offset == 0 => partial_path,
         DownloadResponseMode::Restart => restart_path,
     }
 }
@@ -576,9 +578,9 @@ impl WhisperModelManager {
         }
 
         let restart_path = self.restart_path(id);
-        let target_path = download_target_path(response_mode, &partial, &restart_path);
-        let mut restart_cleanup = (response_mode == DownloadResponseMode::Restart)
-            .then(|| RestartFileCleanup::new(restart_path.clone()));
+        let target_path = download_target_path(response_mode, offset, &partial, &restart_path);
+        let mut restart_cleanup =
+            (target_path == restart_path).then(|| RestartFileCleanup::new(restart_path.clone()));
         let mut open_options = tokio::fs::OpenOptions::new();
         open_options.create(true).write(true);
         let mut downloaded_bytes = match response_mode {
@@ -993,11 +995,21 @@ mod tests {
         std::fs::write(&restart_path, b"new restart").unwrap();
 
         assert_eq!(
-            download_target_path(DownloadResponseMode::Restart, &partial_path, &restart_path),
+            download_target_path(
+                DownloadResponseMode::Restart,
+                12_345,
+                &partial_path,
+                &restart_path
+            ),
             restart_path
         );
         assert_eq!(
-            download_target_path(DownloadResponseMode::Append, &partial_path, &restart_path),
+            download_target_path(
+                DownloadResponseMode::Append,
+                12_345,
+                &partial_path,
+                &restart_path
+            ),
             partial_path
         );
 
@@ -1007,6 +1019,17 @@ mod tests {
         assert_eq!(std::fs::read(&partial_path).unwrap(), b"old partial");
         assert!(!restart_path.exists());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn initial_download_uses_partial_target_so_cancellation_preserves_bytes() {
+        let partial_path = std::path::Path::new("model.bin.partial");
+        let restart_path = std::path::Path::new("model.bin.restart");
+
+        assert_eq!(
+            download_target_path(DownloadResponseMode::Restart, 0, partial_path, restart_path),
+            partial_path
+        );
     }
 
     #[test]
