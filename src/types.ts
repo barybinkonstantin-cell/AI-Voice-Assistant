@@ -2,6 +2,21 @@ export type ProcessingMode = "as_spoken" | "punctuation" | "business";
 export type TranscriptionProvider = "openai" | "local";
 export type LocalModelId = "small" | "medium";
 
+export interface WhisperModelStatus {
+  id: LocalModelId;
+  installed: boolean;
+  active: boolean;
+  downloaded_bytes: number;
+  total_bytes: number;
+  supported: boolean;
+}
+
+export interface ModelDownloadProgress {
+  id: LocalModelId;
+  downloaded_bytes: number;
+  total_bytes: number;
+}
+
 export interface MicrophoneDevice {
   id: string;
   name: string;

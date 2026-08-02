@@ -2,8 +2,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { AppSettings, HistoryEntry, MicrophoneDevice } from "./types";
+import type { AppSettings, HistoryEntry, MicrophoneDevice, WhisperModelStatus } from "./types";
 import logoUrl from "./assets/logo.png";
+import { ProviderSelector } from "./components/ProviderSelector";
+import { WhisperModelSettings } from "./components/WhisperModelSettings";
 
 type View = "onboarding" | "history" | "settings";
 
@@ -109,18 +111,22 @@ function ConnectionSettings({
 function ProcessingModeSelect({
   settings,
   onChange,
+  disabled = false,
 }: {
   settings: AppSettings;
   onChange: (processingMode: AppSettings["processing_mode"]) => void;
+  disabled?: boolean;
 }) {
+  const localMode = disabled;
   return (
     <div>
       <label className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Режим текста</label>
       <select
-        value={settings.processing_mode}
+        value={localMode ? "as_spoken" : settings.processing_mode}
         onChange={(e) => onChange(e.target.value as AppSettings["processing_mode"])}
+        disabled={disabled}
         className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-        style={fieldStyle}
+        style={{ ...fieldStyle, opacity: disabled ? 0.6 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
       >
         {PROCESSING_MODES.map((mode) => (
           <option key={mode.value} value={mode.value}>
@@ -128,6 +134,7 @@ function ProcessingModeSelect({
           </option>
         ))}
       </select>
+      {localMode && <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Расширенная обработка доступна только при распознавании через API.</p>}
     </div>
   );
 }
@@ -308,6 +315,7 @@ function App() {
   const [pasteFallbackMsg, setPasteFallbackMsg] = useState<string | null>(null);
   const [apiKeyStatus, setApiKeyStatus] = useState<"untested" | "testing" | "ok" | "error">("untested");
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
+  const [whisperModels, setWhisperModels] = useState<WhisperModelStatus[]>([]);
 
   const loadHistory = useCallback(async () => {
     const entries = await invoke<HistoryEntry[]>("get_history");
@@ -329,6 +337,11 @@ function App() {
     } catch (error) {
       setMicrophonesError(String(error));
     }
+  }, []);
+
+  const loadWhisperModels = useCallback(async () => {
+    const models = await invoke<WhisperModelStatus[]>("get_whisper_models");
+    setWhisperModels(models);
   }, []);
 
   const checkPermissions = useCallback(async () => {
@@ -363,6 +376,7 @@ function App() {
     loadHistory();
     loadSettings();
     loadMicrophones();
+    loadWhisperModels().catch((error) => console.error("Failed to load Whisper models:", error));
     checkPermissions();
     const unlisten1 = listen("history-updated", () => loadHistory());
     const unlisten2 = listen<string>("transcription-error", (e) => {
@@ -378,7 +392,7 @@ function App() {
       unlisten2.then((f) => f());
       unlistenPasteFailed.then((f) => f());
     };
-  }, [loadHistory, loadSettings, loadMicrophones, checkPermissions]);
+  }, [loadHistory, loadSettings, loadMicrophones, loadWhisperModels, checkPermissions]);
 
   // Poll permissions only until all granted
   useEffect(() => {
@@ -615,6 +629,7 @@ function App() {
 
   // Settings
   if (view === "settings" && settings) {
+    const localAvailable = whisperModels.some((model) => model.installed && model.supported);
     return (
       <div className="p-4 max-w-md mx-auto">
         <div className="flex items-center justify-between mb-4">
@@ -622,6 +637,33 @@ function App() {
           <button onClick={() => { saveSettings(); setView("history"); }} className="text-sm" style={{ color: "var(--accent)" }}>Готово</button>
         </div>
         <div className="space-y-4">
+          <ProviderSelector
+            value={settings.transcription_provider}
+            localAvailable={localAvailable}
+            onChange={(transcription_provider) => setSettings({
+              ...settings,
+              transcription_provider,
+              processing_mode: transcription_provider === "local" ? "as_spoken" : settings.processing_mode,
+            })}
+          />
+          {settings.transcription_provider === "local" || !localAvailable ? (
+            <WhisperModelSettings
+              models={whisperModels}
+              activeModel={settings.local_model}
+              onModelsChange={setWhisperModels}
+              onSelect={(local_model) => setSettings({
+                ...settings,
+                local_model,
+                transcription_provider: "local",
+                processing_mode: "as_spoken",
+              })}
+              onFallbackToOpenAi={async () => {
+                const nextSettings = { ...settings, transcription_provider: "openai" as const, local_model: null };
+                await invoke("save_settings", { settings: nextSettings });
+                setSettings(nextSettings);
+              }}
+            />
+          ) : (
           <div>
             <div className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Ключ OpenAI API</div>
             <ConnectionSettings
@@ -632,6 +674,7 @@ function App() {
               apiKeyError={apiKeyError}
             />
           </div>
+          )}
           <MicrophoneSelect
             settings={settings}
             microphones={microphones}
@@ -658,6 +701,7 @@ function App() {
           </div>
           <ProcessingModeSelect
             settings={settings}
+            disabled={settings.transcription_provider === "local"}
             onChange={(processingMode) =>
               setSettings({ ...settings, processing_mode: processingMode })
             }
