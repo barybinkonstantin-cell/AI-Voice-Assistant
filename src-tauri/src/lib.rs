@@ -4,6 +4,7 @@ mod hotkey;
 mod http;
 mod local_whisper;
 pub mod paste;
+mod pending_audio;
 mod permissions;
 mod recorder;
 mod settings;
@@ -14,6 +15,7 @@ mod whisper_models;
 
 use commands::SettingsMutationLock;
 use history::HistoryManager;
+use pending_audio::PendingAudioManager;
 use recorder::{downsample_audio, encode_wav, AudioRecorder};
 use settings::AppSettings;
 use std::path::PathBuf;
@@ -199,6 +201,40 @@ pub fn run() {
             let history_manager =
                 Arc::new(HistoryManager::new().expect("Failed to init history DB"));
             app.manage(history_manager.clone());
+
+            let pending_audio_manager = Arc::new(
+                PendingAudioManager::new().expect("Failed to initialize pending audio manager"),
+            );
+            if let Ok(removed) = pending_audio_manager.cleanup_expired() {
+                if let Err(error) = history_manager.clear_pending_audio_paths(&removed) {
+                    log::warn!("Failed to clear expired pending-audio references: {error}");
+                }
+            } else {
+                log::warn!("Failed to clean up expired pending audio");
+            }
+            app.manage(pending_audio_manager.clone());
+
+            let cleanup_history = history_manager.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(24 * 60 * 60));
+                interval.tick().await;
+                loop {
+                    interval.tick().await;
+                    match pending_audio_manager.cleanup_expired() {
+                        Ok(removed) => {
+                            if let Err(error) = cleanup_history.clear_pending_audio_paths(&removed)
+                            {
+                                log::warn!(
+                                    "Failed to clear expired pending-audio references: {error}"
+                                );
+                            }
+                        }
+                        Err(error) => {
+                            log::warn!("Failed to clean up expired pending audio: {error}")
+                        }
+                    }
+                }
+            });
 
             // Initialize audio recorder
             let recorder = Arc::new(AudioRecorder::new());
@@ -570,6 +606,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
 
     let recorder = app_handle.state::<Arc<AudioRecorder>>();
     let history = app_handle.state::<Arc<HistoryManager>>();
+    let pending_audio = app_handle.state::<Arc<PendingAudioManager>>();
 
     // Notify overlay
     let _ = app_handle.emit("transcribing", ());
@@ -612,7 +649,6 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
 
     let settings = settings::get_settings();
     let processing_mode = text_processing::ProcessingMode::from_settings(&settings.processing_mode);
-    let processing_mode_value = processing_mode.as_str().to_string();
     let active_key = settings.active_api_key().trim().to_string();
     if active_key.is_empty() {
         log::error!("Ключ OpenAI API не указан");
@@ -635,13 +671,9 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
         Err(e) => {
             let message = e.to_string();
             log::error!("Failed to initialize HTTP client: {}", message);
-            let error_text = format!("[Error: {}]", message);
-            let _ = history.add_entry(
-                &error_text,
-                &settings.model,
-                &processing_mode_value,
-                duration_ms,
-            );
+            if let Ok(path) = pending_audio.save_wav(&wav_data) {
+                let _ = history.add_failed_entry(&message, &path.to_string_lossy(), duration_ms);
+            }
             let _ = app_handle.emit("transcription-error", message);
             close_overlay(app_handle);
             return;
@@ -650,6 +682,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
 
     let handle = app_handle.clone();
     let history = history.inner().clone();
+    let pending_audio = pending_audio.inner().clone();
     let model = settings.model.clone();
     let base_url = settings.openai_base_url().to_string();
 
@@ -661,7 +694,7 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
             &active_key,
             &model,
             &base_url,
-            wav_data,
+            wav_data.clone(),
             None,
         )
         .await;
@@ -708,12 +741,19 @@ fn stop_and_transcribe(app_handle: &tauri::AppHandle) {
             Err(e) => {
                 log::error!("Transcription failed: {}", e);
 
-                // Save failed entry to history so user can retry
-                let error_text = format!("[Error: {}]", e);
-                let _ =
-                    history.add_entry(&error_text, &model, processing_mode.as_str(), duration_ms);
+                let message = e.to_string();
+                match pending_audio.save_wav(&wav_data) {
+                    Ok(path) => {
+                        let _ = history.add_failed_entry(
+                            &message,
+                            &path.to_string_lossy(),
+                            duration_ms,
+                        );
+                    }
+                    Err(error) => log::error!("Failed to preserve pending audio: {error}"),
+                }
 
-                let _ = handle.emit("transcription-error", e.to_string());
+                let _ = handle.emit("transcription-error", message);
             }
         }
 

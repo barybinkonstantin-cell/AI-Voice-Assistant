@@ -1,5 +1,6 @@
 use crate::history::{HistoryEntry, HistoryManager};
 use crate::paste::EnigoState;
+use crate::pending_audio::PendingAudioManager;
 use crate::settings::{self, AppSettings, LocalModelId};
 use crate::whisper_models::{ModelStatus, WhisperModelManager};
 use std::sync::Arc;
@@ -27,13 +28,30 @@ pub fn get_history(history: State<'_, Arc<HistoryManager>>) -> Result<Vec<Histor
 #[tauri::command]
 pub fn delete_history_entry(
     history: State<'_, Arc<HistoryManager>>,
+    pending_audio: State<'_, Arc<PendingAudioManager>>,
     id: i64,
 ) -> Result<(), String> {
+    if let Some(path) = history.pending_audio_path(id).map_err(|e| e.to_string())? {
+        pending_audio
+            .remove_if_managed(&path)
+            .map_err(|e| e.to_string())?;
+    }
     history.delete_entry(id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn clear_history(history: State<'_, Arc<HistoryManager>>) -> Result<(), String> {
+pub fn clear_history(
+    history: State<'_, Arc<HistoryManager>>,
+    pending_audio: State<'_, Arc<PendingAudioManager>>,
+) -> Result<(), String> {
+    for (_, path) in history
+        .failed_entries_with_paths()
+        .map_err(|e| e.to_string())?
+    {
+        pending_audio
+            .remove_if_managed(&path)
+            .map_err(|e| e.to_string())?;
+    }
     history.clear_all().map_err(|e| e.to_string())
 }
 

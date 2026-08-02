@@ -1,5 +1,5 @@
 use anyhow::Result;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use rusqlite_migration::{Migrations, M};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -33,6 +33,11 @@ static MIGRATIONS: &[M] = &[
         DROP TABLE transcriptions;
         ALTER TABLE transcriptions_new RENAME TO transcriptions;",
     ),
+    M::up(
+        "ALTER TABLE transcriptions ADD COLUMN status TEXT NOT NULL DEFAULT 'success';
+        ALTER TABLE transcriptions ADD COLUMN error_message TEXT;
+        ALTER TABLE transcriptions ADD COLUMN pending_audio_path TEXT;",
+    ),
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +48,9 @@ pub struct HistoryEntry {
     pub processing_mode: String,
     pub timestamp: i64,
     pub duration_ms: Option<i64>,
+    pub status: String,
+    pub error_message: Option<String>,
+    pub can_retry: bool,
 }
 
 pub struct HistoryManager {
@@ -89,13 +97,56 @@ impl HistoryManager {
             processing_mode: processing_mode.to_string(),
             timestamp,
             duration_ms,
+            status: "success".to_string(),
+            error_message: None,
+            can_retry: false,
+        })
+    }
+
+    pub fn add_failed_entry(
+        &self,
+        error_message: &str,
+        pending_audio_path: &str,
+        duration_ms: Option<i64>,
+    ) -> Result<HistoryEntry> {
+        let conn = self.conn.lock().unwrap();
+        let timestamp = chrono::Utc::now().timestamp();
+        let text = format!("[Error: {error_message}]");
+        conn.execute(
+            "INSERT INTO transcriptions (
+                text, transcription_model, processing_mode, timestamp, duration_ms,
+                status, error_message, pending_audio_path
+            ) VALUES (?1, ?2, ?3, ?4, ?5, 'failed', ?6, ?7)",
+            rusqlite::params![
+                text,
+                "",
+                "as_spoken",
+                timestamp,
+                duration_ms,
+                error_message,
+                pending_audio_path,
+            ],
+        )?;
+        let id = conn.last_insert_rowid();
+        Ok(HistoryEntry {
+            id,
+            text,
+            transcription_model: String::new(),
+            processing_mode: "as_spoken".to_string(),
+            timestamp,
+            duration_ms,
+            status: "failed".to_string(),
+            error_message: Some(error_message.to_string()),
+            can_retry: true,
         })
     }
 
     pub fn get_entries(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
-            "SELECT id, text, transcription_model, processing_mode, timestamp, duration_ms FROM transcriptions ORDER BY timestamp DESC",
+            "SELECT id, text, transcription_model, processing_mode, timestamp, duration_ms,
+                    status, error_message, pending_audio_path
+             FROM transcriptions ORDER BY timestamp DESC",
         )?;
         let entries = stmt
             .query_map([], |row| {
@@ -106,6 +157,9 @@ impl HistoryManager {
                     processing_mode: row.get(3)?,
                     timestamp: row.get(4)?,
                     duration_ms: row.get(5)?,
+                    status: row.get(6)?,
+                    error_message: row.get(7)?,
+                    can_retry: row.get::<_, Option<String>>(8)?.is_some(),
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -115,6 +169,61 @@ impl HistoryManager {
     pub fn delete_entry(&self, id: i64) -> Result<()> {
         let conn = self.conn.lock().unwrap();
         conn.execute("DELETE FROM transcriptions WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn pending_audio_path(&self, id: i64) -> Result<Option<PathBuf>> {
+        let conn = self.conn.lock().unwrap();
+        let path = conn
+            .query_row(
+                "SELECT pending_audio_path FROM transcriptions WHERE id = ?1",
+                [id],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten();
+        Ok(path.map(PathBuf::from))
+    }
+
+    pub fn failed_entries_with_paths(&self) -> Result<Vec<(i64, PathBuf)>> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, pending_audio_path FROM transcriptions
+             WHERE status = 'failed' AND pending_audio_path IS NOT NULL",
+        )?;
+        let entries = stmt
+            .query_map([], |row| {
+                Ok((row.get(0)?, PathBuf::from(row.get::<_, String>(1)?)))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(entries)
+    }
+
+    #[allow(dead_code)] // Будет вызвано командой повторного распознавания в следующем этапе.
+    pub fn resolve_failed_entry(
+        &self,
+        id: i64,
+        text: &str,
+        transcription_model: &str,
+        processing_mode: &str,
+    ) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE transcriptions SET text = ?1, transcription_model = ?2, processing_mode = ?3,
+             status = 'success', error_message = NULL, pending_audio_path = NULL WHERE id = ?4",
+            rusqlite::params![text, transcription_model, processing_mode, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_pending_audio_paths(&self, paths: &[PathBuf]) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        for path in paths {
+            conn.execute(
+                "UPDATE transcriptions SET pending_audio_path = NULL WHERE pending_audio_path = ?1",
+                [path.to_string_lossy().as_ref()],
+            )?;
+        }
         Ok(())
     }
 
@@ -204,5 +313,20 @@ mod tests {
         assert_eq!(entries[0].duration_ms, Some(2500));
 
         let _ = std::fs::remove_dir_all(data_dir);
+    }
+
+    #[test]
+    fn failed_entry_exposes_retry_without_exposing_audio_path() {
+        let history = HistoryManager::new_in_dir(temp_history_dir("failed")).unwrap();
+        let entry = history
+            .add_failed_entry(
+                "OpenAI временно недоступен",
+                "/safe/pending/1.wav",
+                Some(1000),
+            )
+            .unwrap();
+
+        assert_eq!(entry.status, "failed");
+        assert!(entry.can_retry);
     }
 }

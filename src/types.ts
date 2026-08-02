@@ -15,6 +15,9 @@ export interface HistoryEntry {
   processing_mode: ProcessingMode;
   timestamp: number;
   duration_ms: number | null;
+  status: "success" | "failed";
+  error_message: string | null;
+  can_retry: boolean;
 }
 
 export interface AppSettings {
