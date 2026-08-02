@@ -4,12 +4,34 @@ use std::path::PathBuf;
 pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
 pub const MODEL_GPT_4O_TRANSCRIBE: &str = "gpt-4o-transcribe";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TranscriptionProvider {
+    Openai,
+    Local,
+}
+
+fn default_transcription_provider() -> TranscriptionProvider {
+    TranscriptionProvider::Openai
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LocalModelId {
+    Small,
+    Medium,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     #[serde(default)]
     pub api_key: String,
     #[serde(default = "default_model")]
     pub model: String,
+    #[serde(default = "default_transcription_provider")]
+    pub transcription_provider: TranscriptionProvider,
+    #[serde(default)]
+    pub local_model: Option<LocalModelId>,
     #[serde(default)]
     pub selected_microphone: Option<String>,
     #[serde(default = "default_shortcut")]
@@ -42,6 +64,8 @@ impl Default for AppSettings {
         Self {
             api_key: String::new(),
             model: default_model(),
+            transcription_provider: TranscriptionProvider::Openai,
+            local_model: None,
             selected_microphone: None,
             shortcut: default_shortcut(),
             processing_mode: default_processing_mode(),
@@ -59,6 +83,13 @@ impl AppSettings {
 
     pub fn openai_base_url(&self) -> &str {
         DEFAULT_OPENAI_BASE_URL
+    }
+
+    pub fn effective_processing_mode(&self) -> &str {
+        match self.transcription_provider {
+            TranscriptionProvider::Local => "as_spoken",
+            TranscriptionProvider::Openai => &self.processing_mode,
+        }
     }
 }
 
@@ -108,5 +139,28 @@ mod tests {
         };
 
         assert_eq!(settings.active_api_key(), "sk-test");
+    }
+
+    #[test]
+    fn legacy_json_defaults_to_openai_provider() {
+        let settings: AppSettings =
+            serde_json::from_str(r#"{"api_key":"sk-test","model":"gpt-4o-transcribe"}"#).unwrap();
+
+        assert_eq!(
+            settings.transcription_provider,
+            TranscriptionProvider::Openai
+        );
+        assert_eq!(settings.local_model, None);
+    }
+
+    #[test]
+    fn local_provider_forces_as_spoken_processing() {
+        let settings = AppSettings {
+            transcription_provider: TranscriptionProvider::Local,
+            processing_mode: "business".into(),
+            ..Default::default()
+        };
+
+        assert_eq!(settings.effective_processing_mode(), "as_spoken");
     }
 }

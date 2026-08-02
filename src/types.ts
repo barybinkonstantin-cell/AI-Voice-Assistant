@@ -1,4 +1,6 @@
 export type ProcessingMode = "as_spoken" | "punctuation" | "business";
+export type TranscriptionProvider = "openai" | "local";
+export type LocalModelId = "small" | "medium";
 
 export interface MicrophoneDevice {
   id: string;
@@ -18,6 +20,8 @@ export interface HistoryEntry {
 export interface AppSettings {
   api_key: string;
   model: string;
+  transcription_provider: TranscriptionProvider;
+  local_model: LocalModelId | null;
   selected_microphone: string | null;
   shortcut: string;
   processing_mode: ProcessingMode;
