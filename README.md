@@ -21,7 +21,7 @@
 Локально собранный файл:
 
 ```text
-release/AI-Voice-Assistant_0.1.29.dmg
+release/AI-Voice-Assistant_1.29.0.dmg
 ```
 
 Важно: файл `.dmg` не хранится в git-репозитории как обычный файл. Его нужно прикреплять к GitHub Release.
@@ -142,7 +142,7 @@ npm run tauri build -- --target universal-apple-darwin --bundles dmg,app
 Готовый файл:
 
 ```text
-release/AI-Voice-Assistant_0.1.29.dmg
+release/AI-Voice-Assistant_1.29.0.dmg
 ```
 
 Tauri по умолчанию кладёт исходный artifact с техническим суффиксом `universal` в `src-tauri/target/...`.
@@ -190,8 +190,8 @@ src-tauri/target/release/bundle/
 Рекомендуемый порядок:
 
 1. Собрать `.dmg` локально.
-2. Создать GitHub Release с тегом версии, например `v0.1.29`.
-3. Прикрепить файл `release/AI-Voice-Assistant_0.1.29.dmg` к релизу.
+2. Создать GitHub Release с тегом версии, например `v1.29.0`.
+3. Прикрепить файл `release/AI-Voice-Assistant_1.29.0.dmg` к релизу.
 4. В описании релиза кратко указать, что изменилось и как установить приложение.
 
 ## Документы проекта

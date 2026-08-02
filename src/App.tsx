@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppSettings, HistoryEntry, MicrophoneDevice, WhisperModelStatus } from "./types";
 import logoUrl from "./assets/logo.png";
 import { ProviderSelector } from "./components/ProviderSelector";
@@ -735,12 +736,18 @@ function App() {
               models={whisperModels}
               activeModel={settings.local_model}
               onModelsChange={setWhisperModels}
-              onSelect={(local_model) => setSettings({
-                ...settings,
-                local_model,
-                transcription_provider: "local",
-                processing_mode: "as_spoken",
-              })}
+              onSelect={(local_model) => {
+                setWhisperModels((current) => current.map((model) => ({
+                  ...model,
+                  active: model.id === local_model,
+                })));
+                setSettings({
+                  ...settings,
+                  local_model,
+                  transcription_provider: "local",
+                  processing_mode: "as_spoken",
+                });
+              }}
               onFallbackToOpenAi={async () => {
                 const nextSettings = { ...settings, transcription_provider: "openai" as const, local_model: null };
                 await invoke("save_settings", { settings: nextSettings });
@@ -828,7 +835,19 @@ function App() {
               ))}
             </div>
           </div>
-          <p className="text-center text-xs pt-2" style={{ color: "var(--text-secondary)", opacity: 0.5 }}>v{__APP_VERSION__}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 text-xs" style={{ color: "var(--text-secondary)", opacity: 0.65 }}>
+            <span>v{__APP_VERSION__.replace(/\.0$/, "")}</span>
+            <span>
+              Разработчик: Константин Барыбин · {" "}
+              <button
+                type="button"
+                onClick={() => void openUrl("https://t.me/BKAStudio")}
+                style={{ color: "var(--accent)" }}
+              >
+                Telegram
+              </button>
+            </span>
+          </div>
         </div>
       </div>
     );
