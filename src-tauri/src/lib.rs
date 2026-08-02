@@ -2,6 +2,7 @@ mod commands;
 mod history;
 mod hotkey;
 mod http;
+mod local_whisper;
 pub mod paste;
 mod permissions;
 mod recorder;
