@@ -11,6 +11,7 @@ mod settings;
 mod sound;
 pub mod text_processing;
 mod transcribe;
+mod transcription_router;
 mod whisper_models;
 
 use commands::SettingsMutationLock;

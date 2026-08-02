@@ -1,5 +1,44 @@
 use anyhow::{Context, Result};
 use reqwest::multipart;
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApiFailureKind {
+    Network,
+    Timeout,
+    Http(u16),
+    InvalidResponse,
+}
+
+impl ApiFailureKind {
+    pub fn is_retryable(&self) -> bool {
+        matches!(self, Self::Network | Self::Timeout)
+            || matches!(self, Self::Http(408 | 429 | 500..=599))
+    }
+}
+
+#[derive(Debug)]
+pub struct ApiTranscriptionError {
+    pub kind: ApiFailureKind,
+    pub user_message: String,
+}
+
+impl ApiTranscriptionError {
+    fn new(kind: ApiFailureKind, user_message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            user_message: user_message.into(),
+        }
+    }
+}
+
+impl fmt::Display for ApiTranscriptionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.user_message)
+    }
+}
+
+impl std::error::Error for ApiTranscriptionError {}
 
 /// Validate API key by sending a tiny silent WAV to the transcription endpoint.
 pub async fn validate_api_key(
@@ -69,14 +108,23 @@ pub async fn transcribe_audio(
     base_url: &str,
     wav_data: Vec<u8>,
     language: Option<&str>,
-) -> Result<String> {
+) -> std::result::Result<String, ApiTranscriptionError> {
     if model.trim().is_empty() {
-        anyhow::bail!("Модель не указана");
+        return Err(ApiTranscriptionError::new(
+            ApiFailureKind::InvalidResponse,
+            "Модель не указана",
+        ));
     }
 
     let file_part = multipart::Part::bytes(wav_data)
         .file_name("audio.wav")
-        .mime_str("audio/wav")?;
+        .mime_str("audio/wav")
+        .map_err(|_| {
+            ApiTranscriptionError::new(
+                ApiFailureKind::InvalidResponse,
+                "OpenAI вернул некорректный ответ",
+            )
+        })?;
 
     let mut form = multipart::Form::new()
         .part("file", file_part)
@@ -94,26 +142,53 @@ pub async fn transcribe_audio(
     }
 
     let resp = client
-        .post(openai_transcription_url(base_url)?)
+        .post(openai_transcription_url(base_url).map_err(|_| {
+            ApiTranscriptionError::new(
+                ApiFailureKind::InvalidResponse,
+                "Некорректный OpenAI Base URL",
+            )
+        })?)
         .bearer_auth(api_key)
         .multipart(form)
         .send()
         .await
-        .context("Не удалось отправить аудио на распознавание")?;
+        .map_err(|error| {
+            let kind = if error.is_timeout() {
+                ApiFailureKind::Timeout
+            } else {
+                ApiFailureKind::Network
+            };
+            ApiTranscriptionError::new(kind, "Не удалось подключиться к OpenAI")
+        })?;
 
     if !resp.status().is_success() {
         let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("Ошибка API {}: {}", status, body);
+        let user_message = match status.as_u16() {
+            401 => "API-ключ не принят. Проверьте ключ в настройках",
+            429 => "OpenAI временно ограничил запросы",
+            500..=599 => "OpenAI временно недоступен",
+            _ => "OpenAI отклонил запрос",
+        };
+        return Err(ApiTranscriptionError::new(
+            ApiFailureKind::Http(status.as_u16()),
+            user_message,
+        ));
     }
 
-    let json: serde_json::Value = resp
-        .json()
-        .await
-        .context("Не удалось прочитать ответ API")?;
+    let json: serde_json::Value = resp.json().await.map_err(|_| {
+        ApiTranscriptionError::new(
+            ApiFailureKind::InvalidResponse,
+            "OpenAI вернул некорректный ответ",
+        )
+    })?;
     let text = json["text"]
         .as_str()
-        .context("В ответе API нет поля 'text'")?
+        .ok_or_else(|| {
+            ApiTranscriptionError::new(
+                ApiFailureKind::InvalidResponse,
+                "OpenAI вернул некорректный ответ",
+            )
+        })?
         .to_string();
 
     Ok(text)
