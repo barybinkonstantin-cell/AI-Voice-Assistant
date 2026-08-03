@@ -8,3 +8,4 @@ src-tauri/target/
 /.env.bak
 /.mcp.json
 /.claude/
+.worktrees/
