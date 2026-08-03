@@ -41,8 +41,8 @@ jobs:
           releaseBody: |
             Windows-версия «Голосовой клавиатуры».
 
-            Установите файл `-setup.exe` (рекомендуется) или `.msi`.
+            Установите файл `-setup.exe`.
             Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение SmartScreen.
           releaseDraft: true
           prerelease: true
-          args: --bundles nsis,msi
+          args: --bundles nsis

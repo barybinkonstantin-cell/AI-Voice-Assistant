@@ -680,13 +680,14 @@ cd src-tauri && cargo build
 
 - Убран старый Windows `signCommand`, требовавший отсутствующий скрипт подписи; теперь unsigned-сборка не блокируется.
 - Добавлен ручной workflow `Build Windows installer` на GitHub Windows runner.
-- Workflow создаёт черновик GitHub Release с unsigned NSIS `.exe` и WiX `.msi`.
+- Workflow создаёт черновик GitHub Release с unsigned NSIS `.exe`.
+- MSI не собирается: в GitHub Windows runner отсутствует компонент WiX, а NSIS `.exe` уже успешно собирается и подходит для установки.
 - В Windows не требуется среда разработки: пользователь скачивает файл из опубликованного релиза.
 
 ### Что проверить после первой сборки
 
 - GitHub Actions завершился зелёным статусом.
-- В черновике релиза есть `-setup.exe` и `.msi`.
+- В черновике релиза есть `-setup.exe`.
 - `-setup.exe` устанавливается на Windows.
 - Приложение запускается, виден значок в system tray.
 - Right Ctrl начинает и останавливает запись.
