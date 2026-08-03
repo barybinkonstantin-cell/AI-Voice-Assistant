@@ -1,0 +1,48 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Restore Rust build cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build and create draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: windows-v__VERSION__
+          releaseName: Голосовая клавиатура для Windows v__VERSION__
+          releaseBody: |
+            Windows-версия «Голосовой клавиатуры».
+
+            Установите файл `-setup.exe` (рекомендуется) или `.msi`.
+            Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение SmartScreen.
+          releaseDraft: true
+          prerelease: true
+          args: --bundles nsis,msi
