@@ -789,6 +789,29 @@ cd src-tauri && cargo build
 - Paste fallback manual test.
 - Windows manual test.
 
+## 2026-08-03 — автоматическая Windows-сборка через GitHub Actions
+
+### Что сделано
+
+- Убран старый Windows `signCommand`, требовавший отсутствующий скрипт подписи; теперь unsigned-сборка не блокируется.
+- Добавлен ручной workflow `Build Windows installer` на GitHub Windows runner.
+- Workflow создаёт черновик GitHub Release с unsigned NSIS `.exe`.
+- MSI не собирается: в GitHub Windows runner отсутствует компонент WiX, а NSIS `.exe` уже успешно собирается и подходит для установки.
+- В Windows не требуется среда разработки: пользователь скачивает файл из опубликованного релиза.
+
+### Что проверить после первой сборки
+
+- GitHub Actions завершился зелёным статусом.
+- В черновике релиза есть `-setup.exe`.
+- `-setup.exe` устанавливается на Windows.
+- Приложение запускается, виден значок в system tray.
+- Right Ctrl начинает и останавливает запись.
+- Текст после транскрибации вставляется в Notepad или остаётся в буфере обмена для ручной вставки.
+
+### Ограничение
+
+- Установщик не подписан: SmartScreen-предупреждение ожидаемо до покупки и настройки Windows code-signing certificate.
+
 ### Cleanup
 
 - Временный runtime debug helper `debug_auto_paste_event` удалён из кода после подтверждения исправления.
