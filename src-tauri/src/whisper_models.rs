@@ -271,7 +271,7 @@ where
 fn ensure_local_whisper_supported(supported: bool) -> anyhow::Result<()> {
     anyhow::ensure!(
         supported,
-        "Локальный Whisper поддерживается только на Mac с Apple Silicon"
+        "Локальный Whisper поддерживается на Mac с Apple Silicon и Windows 10/11 x64"
     );
     Ok(())
 }
@@ -815,8 +815,15 @@ pub fn model_spec(id: LocalModelId) -> WhisperModelSpec {
     }
 }
 
+fn local_whisper_supported_for(target_os: &str, target_arch: &str) -> bool {
+    matches!(
+        (target_os, target_arch),
+        ("macos", "aarch64") | ("windows", "x86_64")
+    )
+}
+
 pub fn local_whisper_supported() -> bool {
-    cfg!(all(target_os = "macos", target_arch = "aarch64"))
+    local_whisper_supported_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
 #[cfg(test)]
@@ -842,6 +849,15 @@ mod tests {
             expected_bytes: 5,
             sha256,
         }
+    }
+
+    #[test]
+    fn local_whisper_supports_apple_silicon_and_windows_x64() {
+        assert!(local_whisper_supported_for("macos", "aarch64"));
+        assert!(local_whisper_supported_for("windows", "x86_64"));
+        assert!(!local_whisper_supported_for("macos", "x86_64"));
+        assert!(!local_whisper_supported_for("windows", "aarch64"));
+        assert!(!local_whisper_supported_for("linux", "x86_64"));
     }
 
     #[test]
