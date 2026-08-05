@@ -629,7 +629,7 @@ function App() {
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "white" }}>3</span>
-                <span className="text-sm font-medium">Разрешение универсального доступа</span>
+                <span className="text-sm font-medium">Авто-вставка и горячая клавиша</span>
                 {accessibilityOk && <span style={{ color: "#34c759" }}>&#10003;</span>}
               </div>
               {accessibilityOk ? (
@@ -640,10 +640,12 @@ function App() {
                   className="w-full px-3 py-2 rounded-lg text-sm font-medium"
                   style={{ background: "var(--accent)", color: "white" }}
                 >
-                  Разрешить универсальный доступ
+                  Включить авто-вставку и горячую клавишу
                 </button>
               )}
-              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>Нужно на macOS для авто-вставки и горячей клавиши.</p>
+              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+                macOS попросит «Универсальный доступ», чтобы приложение работало поверх других программ и вставляло готовый текст. Оно не читает экран, пароли или сообщения.
+              </p>
             </div>
           )}
 
@@ -827,10 +829,10 @@ function App() {
                 </button>
               )}
               {isMac && (accessibilityOk ? (
-                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Универсальный доступ включён</div>
+                <div className="px-3 py-2 rounded-lg text-sm" style={{ background: "var(--card)", border: "1px solid var(--border)", color: "#34c759" }}>Авто-вставка и горячая клавиша включены</div>
               ) : (
                 <button onClick={handleEnableAccessibility} className="w-full px-3 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--accent)", color: "white" }}>
-                  Разрешить универсальный доступ
+                  Включить авто-вставку и горячую клавишу
                 </button>
               ))}
             </div>

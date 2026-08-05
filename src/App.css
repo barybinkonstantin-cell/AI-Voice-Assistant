@@ -154,6 +154,12 @@ select {
   color: white;
 }
 
+.whisper-model-card__button--danger {
+  border-color: #ff453a;
+  background: #ff453a;
+  color: white;
+}
+
 .whisper-model-card__progress {
   height: 5px;
   overflow: hidden;

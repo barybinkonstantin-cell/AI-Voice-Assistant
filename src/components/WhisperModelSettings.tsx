@@ -39,6 +39,8 @@ export function WhisperModelSettings({
   const [progress, setProgress] = useState<Partial<Record<LocalModelId, ModelDownloadProgress>>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [modelPendingRemoval, setModelPendingRemoval] = useState<WhisperModelStatus | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const refreshModels = async () => {
     const nextModels = await invoke<WhisperModelStatus[]>("get_whisper_models");
@@ -82,9 +84,9 @@ export function WhisperModelSettings({
   };
 
   const remove = async (model: WhisperModelStatus) => {
-    if (!window.confirm(`Удалить модель ${MODEL_COPY[model.id].title}?`)) return;
     setError(null);
     setNotice(null);
+    setRemoving(true);
     try {
       if (model.active) {
         const alternative = models.find((item) => item.installed && item.id !== model.id);
@@ -97,8 +99,12 @@ export function WhisperModelSettings({
       }
       await invoke("delete_whisper_model", { id: model.id });
       await refreshModels();
+      setNotice(`Модель ${MODEL_COPY[model.id].title} удалена.`);
+      setModelPendingRemoval(null);
     } catch (reason) {
       setError(String(reason));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -134,7 +140,34 @@ export function WhisperModelSettings({
                 {model.installed ? (
                   <>
                     {!model.active && <button type="button" className="whisper-model-card__button whisper-model-card__button--primary" onClick={() => onSelect(model.id)}>Выбрать</button>}
-                    <button type="button" className="whisper-model-card__button" onClick={() => remove(model)}>Удалить</button>
+                    {modelPendingRemoval?.id === model.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="whisper-model-card__button whisper-model-card__button--danger"
+                          disabled={removing}
+                          onClick={() => remove(model)}
+                        >
+                          {removing ? "Удаляем..." : "Подтвердить удаление"}
+                        </button>
+                        <button
+                          type="button"
+                          className="whisper-model-card__button"
+                          disabled={removing}
+                          onClick={() => setModelPendingRemoval(null)}
+                        >
+                          Отмена
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="whisper-model-card__button"
+                        onClick={() => setModelPendingRemoval(model)}
+                      >
+                        Удалить
+                      </button>
+                    )}
                   </>
                 ) : isDownloading ? (
                   <button type="button" className="whisper-model-card__button" onClick={() => cancel(model.id)}>Отменить</button>
