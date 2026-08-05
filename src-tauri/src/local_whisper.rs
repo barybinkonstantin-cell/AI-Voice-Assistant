@@ -2,6 +2,10 @@ use anyhow::{bail, Context, Result};
 use std::path::Path;
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
+fn cpu_thread_count(available: usize) -> i32 {
+    available.saturating_sub(1).clamp(1, 8) as i32
+}
+
 pub fn validate_audio(samples: &[f32]) -> Result<()> {
     if samples.is_empty() {
         bail!("Запись пустая. Попробуйте записать голос ещё раз.");
@@ -26,6 +30,10 @@ pub fn transcribe_samples(model_path: &Path, samples: &[f32]) -> Result<String> 
         beam_size: 5,
         patience: -1.0,
     });
+    let available_threads = std::thread::available_parallelism()
+        .map(std::num::NonZeroUsize::get)
+        .unwrap_or(1);
+    params.set_n_threads(cpu_thread_count(available_threads));
     params.set_print_special(false);
     params.set_print_progress(false);
     params.set_print_realtime(false);
@@ -73,5 +81,12 @@ mod tests {
     fn rejects_empty_audio() {
         let error = validate_audio(&[]).unwrap_err();
         assert!(error.to_string().contains("пустая"));
+    }
+
+    #[test]
+    fn cpu_thread_count_keeps_one_core_free_and_caps_heavy_work() {
+        assert_eq!(cpu_thread_count(1), 1);
+        assert_eq!(cpu_thread_count(4), 3);
+        assert_eq!(cpu_thread_count(32), 8);
     }
 }
