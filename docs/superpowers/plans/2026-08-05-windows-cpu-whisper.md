@@ -15,6 +15,8 @@
 - `src-tauri/src/whisper_models.rs` — определяет поддерживаемые платформы и управляет Small/Medium.
 - `src-tauri/src/local_whisper.rs` — запускает Whisper и выбирает безопасное число CPU-потоков.
 - `src/components/WhisperModelSettings.tsx` — показывает рекомендации Small/Medium и управляет моделями.
+- `src/components/whisperModelCopy.ts` — хранит тестируемые пользовательские тексты Small/Medium.
+- `src/components/whisperModelCopy.test.ts` — проверяет CPU-рекомендацию и предупреждение Medium.
 - `src-tauri/tauri.conf.json` — задаёт publisher и иконку NSIS-установщика.
 - `scripts/verify-windows-bundle.mjs` — автоматически проверяет Windows bundle-конфигурацию и `.ico`.
 - `.github/workflows/windows-release.yml` — тестирует и собирает Windows x64 NSIS installer.
@@ -209,13 +211,56 @@ git commit -m "perf: configure CPU threads for local Whisper"
 ### Task 4: Сделать Small рекомендуемой CPU-моделью
 
 **Files:**
+- Create: `src/components/whisperModelCopy.ts`
+- Create: `src/components/whisperModelCopy.test.ts`
 - Modify: `src/components/WhisperModelSettings.tsx:6`
+- Modify: `package.json`
+- Modify: `package-lock.json`
 
-- [ ] **Step 1: Изменить только пользовательские тексты моделей**
+- [ ] **Step 1: Подключить минимальный test runner и написать падающий тест текстов**
 
-Использовать:
+Run:
 
-```tsx
+```bash
+npm install --save-dev vitest
+```
+
+В `package.json` добавить:
+
+```json
+"test:frontend": "vitest run"
+```
+
+Создать `src/components/whisperModelCopy.test.ts`:
+
+```ts
+import { describe, expect, it } from "vitest";
+import { MODEL_COPY } from "./whisperModelCopy";
+
+describe("MODEL_COPY", () => {
+  it("recommends Small and warns that Medium is slower on CPU", () => {
+    expect(MODEL_COPY.small.title).toContain("рекомендуется");
+    expect(MODEL_COPY.medium.title).toBe("Medium");
+    expect(MODEL_COPY.medium.description).toContain("медленнее");
+  });
+});
+```
+
+Run:
+
+```bash
+npm run test:frontend
+```
+
+Expected: FAIL, потому что `whisperModelCopy.ts` ещё не существует.
+
+- [ ] **Step 2: Создать модуль пользовательских текстов**
+
+Создать `src/components/whisperModelCopy.ts`:
+
+```ts
+import type { LocalModelId } from "../types";
+
 const MODEL_COPY: Record<LocalModelId, { title: string; description: string }> = {
   small: {
     title: "Small · рекомендуется",
@@ -228,20 +273,27 @@ const MODEL_COPY: Record<LocalModelId, { title: string; description: string }> =
 };
 ```
 
-- [ ] **Step 2: Проверить TypeScript-сборку**
+Экспортировать константу как `export const MODEL_COPY` и заменить локальную константу в `WhisperModelSettings.tsx` на импорт:
+
+```ts
+import { MODEL_COPY } from "./whisperModelCopy";
+```
+
+- [ ] **Step 3: Проверить тест и TypeScript-сборку**
 
 Run:
 
 ```bash
+npm run test:frontend
 npm run build
 ```
 
-Expected: PASS; карточки Small и Medium компилируются без изменения логики загрузки и удаления.
+Expected: PASS; тест подтверждает тексты, карточки Small и Medium компилируются без изменения логики загрузки и удаления.
 
-- [ ] **Step 3: Зафиксировать изменение**
+- [ ] **Step 4: Зафиксировать изменение**
 
 ```bash
-git add src/components/WhisperModelSettings.tsx
+git add src/components/WhisperModelSettings.tsx src/components/whisperModelCopy.ts src/components/whisperModelCopy.test.ts package.json package-lock.json
 git commit -m "copy: recommend Small for Windows CPU transcription"
 ```
 
@@ -342,7 +394,9 @@ git commit -m "build: apply branded icon to Windows installer"
         run: npm run test:windows-bundle
 
       - name: Test frontend build
-        run: npm run build
+        run: |
+          npm run test:frontend
+          npm run build
 
       - name: Verify Windows Whisper uses no Metal
         shell: pwsh
