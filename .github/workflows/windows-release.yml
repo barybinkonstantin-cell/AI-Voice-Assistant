@@ -1,0 +1,69 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Restore Rust build cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Verify Windows bundle metadata
+        run: npm run test:windows-bundle
+
+      - name: Test frontend
+        run: |
+          npm run test:frontend
+          npm run build
+
+      - name: Verify Windows Whisper uses no Metal
+        shell: pwsh
+        run: |
+          $features = cargo tree --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc -e features
+          if ($features -match 'whisper-rs feature "metal"') {
+            throw "Windows build unexpectedly enables Metal"
+          }
+
+      - name: Test Rust backend on Windows x64
+        run: cargo test --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Build and create draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: windows-v__VERSION__
+          releaseName: Голосовая клавиатура для Windows v__VERSION__
+          releaseBody: |
+            Windows-версия «Голосовой клавиатуры» с локальным CPU Whisper.
+
+            Установите файл `-setup.exe`. Модели Small и Medium скачиваются отдельно внутри приложения.
+            Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение SmartScreen.
+          releaseDraft: true
+          prerelease: true
+          args: --target x86_64-pc-windows-msvc --bundles nsis
