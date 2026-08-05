@@ -2,17 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { LocalModelId, ModelDownloadProgress, WhisperModelStatus } from "../types";
-
-const MODEL_COPY: Record<LocalModelId, { title: string; description: string }> = {
-  small: {
-    title: "Small",
-    description: "Быстрее и легче. Хорошее качество для обычной диктовки. Около 466 МБ.",
-  },
-  medium: {
-    title: "Medium · рекомендуется",
-    description: "Точнее распознаёт русскую и сложную речь. Требует больше памяти. Около 1,5 ГБ.",
-  },
-};
+import { MODEL_COPY } from "./whisperModelCopy";
 
 function formatMegabytes(bytes: number): string {
   const megabytes = bytes / 1_000_000;
