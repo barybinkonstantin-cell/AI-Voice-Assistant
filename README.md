@@ -169,13 +169,20 @@ Tauri по умолчанию кладёт исходный artifact с техн
 - Microsoft Visual Studio Build Tools с компонентом `Desktop development with C++`
 - WebView2 Runtime, если он не установлен
 
-Команды в Windows VM:
+Команды в Windows PowerShell:
 
-```bash
+```powershell
+$env:GGML_NATIVE = "OFF"
+$env:GGML_AVX = "ON"
+$env:GGML_AVX2 = "OFF"
+$env:GGML_BMI2 = "OFF"
+cargo clean -p whisper-rs-sys --manifest-path src-tauri/Cargo.toml
 npm install
 npm run build
 npm run tauri build -- --target x86_64-pc-windows-msvc --bundles nsis
 ```
+
+Эти CPU-флаги обязательны: они не дают Whisper собраться только под более новый процессор сборочного компьютера. Windows-версия использует AVX без обязательных AVX2/BMI2.
 
 После сборки проверьте папку:
 
@@ -187,7 +194,7 @@ src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/
 
 В репозитории также есть ручной GitHub Actions workflow `Build Windows installer`. Он запускает frontend- и Rust-тесты на Windows x64, проверяет CPU-сборку Whisper без Metal и создаёт черновой prerelease с NSIS-установщиком.
 
-Для автоматического запуска релизной сборки можно отправить тег текущей версии, например `windows-v1.30.0`. Workflow также сохраняет ручной запуск через вкладку Actions.
+Для автоматического запуска релизной сборки можно отправить тег текущей версии, например `windows-v1.30.1`. Workflow также сохраняет ручной запуск через вкладку Actions.
 
 ## Получить Windows-установщик без настройки компьютера
 

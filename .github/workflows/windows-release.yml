@@ -12,6 +12,13 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      # Build a portable CPU backend for older Windows x64 processors.
+      # AVX is supported by the target i5-3450; AVX2 and BMI2 are not.
+      GGML_NATIVE: "OFF"
+      GGML_AVX: "ON"
+      GGML_AVX2: "OFF"
+      GGML_BMI2: "OFF"
 
     steps:
       - name: Checkout repository
@@ -32,6 +39,9 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+
+      - name: Rebuild Whisper with portable CPU instructions
+        run: cargo clean -p whisper-rs-sys --manifest-path src-tauri/Cargo.toml
 
       - name: Install frontend dependencies
         run: npm ci
