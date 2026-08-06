@@ -26,10 +26,7 @@ pub fn transcribe_samples(model_path: &Path, samples: &[f32]) -> Result<String> 
     let mut state = context
         .create_state()
         .context("Не удалось подготовить локальное распознавание")?;
-    let mut params = FullParams::new(SamplingStrategy::BeamSearch {
-        beam_size: 5,
-        patience: -1.0,
-    });
+    let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
     let available_threads = std::thread::available_parallelism()
         .map(std::num::NonZeroUsize::get)
         .unwrap_or(1);
@@ -88,5 +85,15 @@ mod tests {
         assert_eq!(cpu_thread_count(1), 1);
         assert_eq!(cpu_thread_count(4), 3);
         assert_eq!(cpu_thread_count(32), 8);
+    }
+
+    #[test]
+    fn portable_cpu_build_keeps_the_fast_greedy_decoder() {
+        let source = include_str!("local_whisper.rs");
+        let greedy_constructor = ["SamplingStrategy", "Greedy { best_of: 1 }"].join("::");
+        let beam_search_constructor = ["SamplingStrategy", "BeamSearch"].join("::");
+
+        assert!(source.contains(&greedy_constructor));
+        assert!(!source.contains(&beam_search_constructor));
     }
 }
