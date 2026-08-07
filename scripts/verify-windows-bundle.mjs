@@ -32,5 +32,10 @@ assert.match(
   /ilammy\/msvc-dev-cmd@v1/,
   "Windows Vulkan build must expose the MSVC compiler to nested CMake projects",
 );
+assert.match(
+  windowsWorkflow,
+  /CMAKE_GENERATOR:\s*["']Ninja["']/,
+  "Windows Vulkan build must use one compiler-aware generator for nested CMake projects",
+);
 
 console.log("Windows bundle configuration is valid");

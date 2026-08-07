@@ -19,6 +19,9 @@ jobs:
       GGML_AVX: "ON"
       GGML_AVX2: "OFF"
       GGML_BMI2: "OFF"
+      # Use the same generator for whisper.cpp and its nested Vulkan shader
+      # project. With MSVC available in PATH, Ninja keeps both builds aligned.
+      CMAKE_GENERATOR: "Ninja"
 
     steps:
       - name: Checkout repository
@@ -41,6 +44,12 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+
+      - name: Verify native build tools
+        shell: pwsh
+        run: |
+          where.exe cl
+          ninja --version
 
       - name: Install Vulkan SDK
         shell: pwsh
