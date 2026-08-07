@@ -27,5 +27,10 @@ assert.match(windowsWorkflow, /cargo clean -p whisper-rs-sys/);
 assert.match(cargoManifest, /target_os = "windows"[\s\S]*whisper-rs[\s\S]*"vulkan"/);
 assert.match(windowsWorkflow, /Vulkan SDK/i);
 assert.match(windowsWorkflow, /VULKAN_SDK/);
+assert.match(
+  windowsWorkflow,
+  /ilammy\/msvc-dev-cmd@v1/,
+  "Windows Vulkan build must expose the MSVC compiler to nested CMake projects",
+);
 
 console.log("Windows bundle configuration is valid");

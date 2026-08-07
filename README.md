@@ -194,7 +194,7 @@ src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/
 
 В репозитории также есть ручной GitHub Actions workflow `Build Windows installer`. Он запускает frontend- и Rust-тесты на Windows x64, проверяет CPU-сборку Whisper без Metal и создаёт черновой prerelease с NSIS-установщиком.
 
-Для автоматического запуска релизной сборки можно отправить тег текущей версии, например `windows-v1.30.3`. Workflow также сохраняет ручной запуск через вкладку Actions.
+Для автоматического запуска релизной сборки можно отправить тег текущей версии, например `windows-v1.30.4`. Workflow также сохраняет ручной запуск через вкладку Actions.
 
 ## Получить Windows-установщик без настройки компьютера
 

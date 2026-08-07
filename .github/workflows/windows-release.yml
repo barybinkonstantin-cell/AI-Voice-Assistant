@@ -35,6 +35,13 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      # whisper.cpp builds its Vulkan shader generator as a nested CMake
+      # project. Export MSVC paths so that nested project can find cl.exe.
+      - name: Configure MSVC build environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: Install Vulkan SDK
         shell: pwsh
         run: |
