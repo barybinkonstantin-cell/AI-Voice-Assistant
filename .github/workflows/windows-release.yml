@@ -11,7 +11,20 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    env:
+      # Build a portable CPU backend for older Windows x64 processors.
+      # AVX is supported by the target i5-3450; AVX2 and BMI2 are not.
+      GGML_NATIVE: "OFF"
+      GGML_AVX: "ON"
+      GGML_AVX2: "OFF"
+      GGML_BMI2: "OFF"
+      # Use the same generator for whisper.cpp and its nested Vulkan shader
+      # project. With MSVC available in PATH, Ninja keeps both builds aligned.
+      CMAKE_GENERATOR: "Ninja"
+      # whisper.cpp nests several CMake directories. A short target path avoids
+      # the legacy Windows object-path limit during compiler checks.
+      CARGO_TARGET_DIR: "D:\\t"
 
     steps:
       - name: Checkout repository
@@ -28,10 +41,44 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      # whisper.cpp builds its Vulkan shader generator as a nested CMake
+      # project. Export MSVC paths so that nested project can find cl.exe.
+      - name: Configure MSVC build environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Verify native build tools
+        shell: pwsh
+        run: |
+          where.exe cl
+          ninja --version
+
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          choco install vulkan-sdk --version 1.4.341 -y --no-progress
+          $sdk = Get-ChildItem C:\VulkanSDK -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $sdk) {
+            throw "Vulkan SDK installation was not found"
+          }
+          "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$($sdk.FullName)\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Verify Vulkan SDK
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:VULKAN_SDK\Lib\vulkan-1.lib")) {
+            throw "VULKAN_SDK does not contain vulkan-1.lib"
+          }
+
       - name: Restore Rust build cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+
+      - name: Rebuild Whisper with portable CPU instructions
+        run: cargo clean -p whisper-rs-sys --manifest-path src-tauri/Cargo.toml
 
       - name: Install frontend dependencies
         run: npm ci
@@ -63,7 +110,7 @@ jobs:
           tagName: windows-v__VERSION__
           releaseName: Голосовая клавиатура для Windows v__VERSION__
           releaseBody: |
-            Windows-версия «Голосовой клавиатуры» с локальным CPU Whisper.
+            Windows-версия «Голосовой клавиатуры» с локальным Whisper через Vulkan GPU и CPU-резервом.
 
             Установите файл `-setup.exe`. Модели Small и Medium скачиваются отдельно внутри приложения.
             Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение SmartScreen.
