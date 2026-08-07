@@ -16,19 +16,19 @@
 - Modify: `scripts/verify-windows-bundle.mjs`
 - Modify: `src-tauri/src/local_whisper.rs`
 
-- [ ] **Step 1: Добавить проверку workflow и Cargo-конфигурации**
+- [x] **Step 1: Добавить проверку workflow и Cargo-конфигурации**
 
 Проверить, что Windows-зависимость включает `vulkan`, workflow устанавливает Vulkan SDK, а старые переносимые CPU-флаги сохранены как резервный backend.
 
-- [ ] **Step 2: Запустить `npm run test:windows-bundle` и увидеть ожидаемое падение**
+- [x] **Step 2: Запустить `npm run test:windows-bundle` и увидеть ожидаемое падение**
 
 Ожидается FAIL из-за отсутствующих Vulkan-настроек.
 
-- [ ] **Step 3: Добавить Rust-тест выбора GPU**
+- [x] **Step 3: Добавить Rust-тест выбора GPU**
 
 Тест должен подтверждать: пустой список устройств выбирает CPU-резерв с предупреждением, а первое доступное устройство выбирается для GPU.
 
-- [ ] **Step 4: Запустить точечный Rust-тест и увидеть ожидаемое падение**
+- [x] **Step 4: Запустить точечный Rust-тест и увидеть ожидаемое падение**
 
 Ожидается FAIL, потому что функция выбора Vulkan-устройства ещё не существует.
 
@@ -40,23 +40,23 @@
 - Modify: `.github/workflows/windows-release.yml`
 - Modify: `src-tauri/src/local_whisper.rs`
 
-- [ ] **Step 1: Добавить Windows feature `vulkan` и `log_backend` для `whisper-rs`**
+- [x] **Step 1: Добавить Windows feature `vulkan` и `log_backend` для `whisper-rs`**
 
 macOS-зависимость с Metal оставить без изменений.
 
-- [ ] **Step 2: Добавить установку LunarG Vulkan SDK в Windows workflow**
+- [x] **Step 2: Добавить установку LunarG Vulkan SDK в Windows workflow**
 
 Закрепить `windows-2022`, установить SDK до Rust-сборки и проверить наличие `VULKAN_SDK`.
 
-- [ ] **Step 3: Реализовать автоматический выбор Vulkan GPU на Windows**
+- [x] **Step 3: Реализовать автоматический выбор Vulkan GPU на Windows**
 
 Получить устройства через `whisper_rs::vulkan::list_devices()`, выбрать первое дискретное устройство и передать его id в `WhisperContextParameters`. При отсутствии устройства оставить CPU backend и записать понятное предупреждение о драйвере и низкой скорости.
 
-- [ ] **Step 4: Сохранить исходную ошибку локального backend**
+- [x] **Step 4: Сохранить исходную ошибку локального backend**
 
 Не заменять диагностическое сообщение общим текстом в `transcription_pipeline.rs`.
 
-- [ ] **Step 5: Запустить точечные тесты до зелёного результата**
+- [x] **Step 5: Запустить точечные тесты до зелёного результата**
 
 Команды: `npm run test:windows-bundle` и `cargo test --manifest-path src-tauri/Cargo.toml local_whisper --locked`.
 
@@ -73,17 +73,17 @@ macOS-зависимость с Metal оставить без изменений
 - Modify: `docs/TECHNICAL_SPEC.md`
 - Create: `docs/releases/v1.30.3.md`
 
-- [ ] **Step 1: Поднять версию до 1.30.3 и описать экспериментальный Vulkan build**
+- [x] **Step 1: Поднять версию до 1.30.3 и описать экспериментальный Vulkan build**
 
 Указать, что модель не меняется, CUDA для GT 650M недоступна, Small является первым тестом, а Medium может не поместиться в видеопамять.
 
-- [ ] **Step 2: Запустить локальные проверки**
+- [x] **Step 2: Запустить локальные проверки**
 
 Выполнить frontend-тесты и сборку, Rust formatting/tests/build, проверку Windows metadata, синхронизацию версии и `git diff --check`.
 
-- [ ] **Step 3: Просмотреть итоговый diff и зафиксировать только целевые файлы**
+- [x] **Step 3: Просмотреть итоговый diff и зафиксировать только целевые файлы**
 
-- [ ] **Step 4: Отправить ветку и тег `windows-v1.30.3`**
+- [x] **Step 4: Отправить ветку и тег `windows-v1.30.3`**
 
 ### Дополнение после первого запуска CI
 
@@ -101,6 +101,6 @@ macOS-зависимость с Metal оставить без изменений
 пути Windows: временный путь вложенного CMake достиг 283 символов при лимите
 250. В v1.30.6 `CARGO_TARGET_DIR` сокращён до `D:\t`.
 
-- [ ] **Step 5: Дождаться Windows CI и проверить созданный draft installer**
+- [x] **Step 5: Дождаться Windows CI и проверить созданный draft installer**
 
 Релиз не публиковать до ручного теста на GT 650M.
