@@ -2,6 +2,51 @@ use anyhow::{bail, Context, Result};
 use std::path::Path;
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
+#[cfg(any(target_os = "windows", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ComputeBackend {
+    Vulkan { device_id: i32, name: String },
+    CpuFallback,
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn select_compute_backend(devices: &[(i32, String)]) -> ComputeBackend {
+    devices
+        .first()
+        .map(|(device_id, name)| ComputeBackend::Vulkan {
+            device_id: *device_id,
+            name: name.clone(),
+        })
+        .unwrap_or(ComputeBackend::CpuFallback)
+}
+
+fn context_parameters() -> WhisperContextParameters<'static> {
+    #[allow(unused_mut)]
+    let mut parameters = WhisperContextParameters::default();
+
+    #[cfg(target_os = "windows")]
+    {
+        let devices = whisper_rs::vulkan::list_devices()
+            .into_iter()
+            .map(|device| (device.id, device.name))
+            .collect::<Vec<_>>();
+        match select_compute_backend(&devices) {
+            ComputeBackend::Vulkan { device_id, name } => {
+                log::info!("Локальный Whisper использует Vulkan GPU: {name}");
+                parameters.use_gpu(true).gpu_device(device_id);
+            }
+            ComputeBackend::CpuFallback => {
+                log::warn!(
+                    "Vulkan GPU не найден. Локальный Whisper использует медленный CPU-режим"
+                );
+                parameters.use_gpu(false);
+            }
+        }
+    }
+
+    parameters
+}
+
 fn cpu_thread_count(available: usize) -> i32 {
     available.saturating_sub(1).clamp(1, 8) as i32
 }
@@ -21,7 +66,7 @@ pub fn transcribe_samples(model_path: &Path, samples: &[f32]) -> Result<String> 
         bail!("Локальная модель не установлена. Скачайте её в настройках.");
     }
 
-    let context = WhisperContext::new_with_params(model_path, WhisperContextParameters::default())
+    let context = WhisperContext::new_with_params(model_path, context_parameters())
         .context("Не удалось загрузить локальную модель Whisper")?;
     let mut state = context
         .create_state()
@@ -95,5 +140,23 @@ mod tests {
 
         assert!(source.contains(&greedy_constructor));
         assert!(!source.contains(&beam_search_constructor));
+    }
+
+    #[test]
+    fn windows_prefers_the_first_vulkan_device() {
+        let backend = select_compute_backend(&[(2, "NVIDIA GeForce GT 650M".into())]);
+
+        assert_eq!(
+            backend,
+            ComputeBackend::Vulkan {
+                device_id: 2,
+                name: "NVIDIA GeForce GT 650M".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn windows_falls_back_to_cpu_when_vulkan_has_no_device() {
+        assert_eq!(select_compute_backend(&[]), ComputeBackend::CpuFallback);
     }
 }

@@ -80,6 +80,10 @@ struct WhisperBackend<'a> {
     _models: &'a WhisperModelManager,
 }
 
+fn local_backend_error(error: anyhow::Error) -> PipelineError {
+    PipelineError::new(error.to_string())
+}
+
 #[async_trait]
 impl LocalBackend for WhisperBackend<'_> {
     fn is_available(&self) -> bool {
@@ -92,7 +96,7 @@ impl LocalBackend for WhisperBackend<'_> {
         };
         tauri::async_runtime::spawn_blocking(move || {
             crate::local_whisper::transcribe_samples(&model_path, &samples_16khz)
-                .map_err(|_| PipelineError::new("Не удалось распознать запись локально"))
+                .map_err(local_backend_error)
         })
         .await
         .map_err(|_| PipelineError::new("Не удалось распознать запись локально"))?
@@ -378,5 +382,14 @@ mod tests {
             *stages.lock().unwrap(),
             vec!["api", "retry", "api", "fallback", "local"]
         );
+    }
+
+    #[test]
+    fn local_backend_preserves_the_actionable_whisper_error() {
+        let error = local_backend_error(anyhow::anyhow!(
+            "Vulkan GPU не найден. Обновите драйвер видеокарты"
+        ));
+
+        assert!(error.to_string().contains("Vulkan GPU не найден"));
     }
 }

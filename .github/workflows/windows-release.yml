@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     env:
       # Build a portable CPU backend for older Windows x64 processors.
       # AVX is supported by the target i5-3450; AVX2 and BMI2 are not.
@@ -34,6 +34,24 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          choco install vulkan-sdk --version 1.4.341 -y --no-progress
+          $sdk = Get-ChildItem C:\VulkanSDK -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $sdk) {
+            throw "Vulkan SDK installation was not found"
+          }
+          "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$($sdk.FullName)\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Verify Vulkan SDK
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:VULKAN_SDK\Lib\vulkan-1.lib")) {
+            throw "VULKAN_SDK does not contain vulkan-1.lib"
+          }
 
       - name: Restore Rust build cache
         uses: swatinem/rust-cache@v2
@@ -73,7 +91,7 @@ jobs:
           tagName: windows-v__VERSION__
           releaseName: Голосовая клавиатура для Windows v__VERSION__
           releaseBody: |
-            Windows-версия «Голосовой клавиатуры» с локальным CPU Whisper.
+            Windows-версия «Голосовой клавиатуры» с локальным Whisper через Vulkan GPU и CPU-резервом.
 
             Установите файл `-setup.exe`. Модели Small и Medium скачиваются отдельно внутри приложения.
             Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение SmartScreen.

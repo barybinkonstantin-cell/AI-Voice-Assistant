@@ -1,6 +1,6 @@
 [package]
 name = "voice-dictation-assistant"
-version = "1.30.2"
+version = "1.30.3"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -38,6 +38,7 @@ whisper-rs = "0.16"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_LibraryLoader"] }
+whisper-rs = { version = "0.16", features = ["vulkan", "log_backend"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6.2", default-features = false, features = ["alloc"] }
