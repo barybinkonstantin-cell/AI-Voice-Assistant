@@ -37,5 +37,10 @@ assert.match(
   /CMAKE_GENERATOR:\s*["']Ninja["']/,
   "Windows Vulkan build must use one compiler-aware generator for nested CMake projects",
 );
+assert.match(
+  windowsWorkflow,
+  /CARGO_TARGET_DIR:\s*["']D:\\\\t["']/,
+  "Windows Vulkan build must use a short target path for nested CMake files",
+);
 
 console.log("Windows bundle configuration is valid");

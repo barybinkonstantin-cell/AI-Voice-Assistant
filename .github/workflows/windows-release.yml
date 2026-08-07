@@ -22,6 +22,9 @@ jobs:
       # Use the same generator for whisper.cpp and its nested Vulkan shader
       # project. With MSVC available in PATH, Ninja keeps both builds aligned.
       CMAKE_GENERATOR: "Ninja"
+      # whisper.cpp nests several CMake directories. A short target path avoids
+      # the legacy Windows object-path limit during compiler checks.
+      CARGO_TARGET_DIR: "D:\\t"
 
     steps:
       - name: Checkout repository
