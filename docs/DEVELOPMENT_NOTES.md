@@ -1023,3 +1023,46 @@ spctl --assess --type execute --verbose=4 "src-tauri/target/universal-apple-darw
 
 - Реальная проверка установки `.dmg` на другом Mac.
 - Windows manual test.
+
+## 2026-08-12 — единый публичный релиз v1.30.6
+
+### Что опубликовано
+
+- Создан общий публичный GitHub Release `Voice Assistant v1.30.6`:
+  `https://github.com/barybinkonstantin-cell/AI-Voice-Assistant/releases/tag/v1.30.6`.
+- В релизе два установщика с понятными именами:
+  - `Voice-Assistant_1.30.6_Windows_x64-Setup.exe`;
+  - `Voice-Assistant_1.30.6_macOS_Universal.dmg`.
+- Windows EXE — тот же проверенный вручную файл v1.30.6; он переименован
+  только для публикации, его содержимое не менялось.
+- macOS DMG собран заново из общего исходного коммита `355df53438e603237875d1fae1546c44b443700a`.
+- README обновлён как публичная стартовая страница, добавлено подробное
+  `docs/USER_GUIDE.md` с установкой, локальным режимом, OpenAI API и
+  устранением распространённых проблем.
+
+### Проверки
+
+- `npm run test:frontend` — 1 тест пройден.
+- `cargo test --manifest-path src-tauri/Cargo.toml` — 77 Rust-тестов пройдено.
+- `npm run build` — успешно.
+- `hdiutil verify` — новый macOS DMG корректен.
+- `codesign --verify --deep --strict` — ad-hoc подпись приложения корректна.
+- `lipo -archs` — `x86_64 arm64`.
+- Версия внутри macOS-приложения — `1.30.6`.
+- SHA-256 Windows: `b1fc03f08411b20a8d255a94b9fe54f5d94eed50a04171ce36e00ddabf5cb3e1`.
+- SHA-256 macOS: `16d2e35e6a01be688183625ebc908358bd63802499a37ffca7663be66ac2ab41`.
+- Прямые публичные ссылки на EXE и DMG проверены: обе возвращают HTTP 200
+  без авторизации GitHub.
+
+### Решение по старому черновику
+
+- После проверки нового общего релиза удалён старый скрытый черновик
+  `windows-v1.30.6` с файлом `_1.30.6_x64-setup.exe`.
+- Старый Git tag намеренно не удалялся: удаление тегов не было нужно для
+  понятной страницы Releases и требует отдельного решения.
+
+### Известное ограничение
+
+- Установщики пока не имеют коммерческой цифровой подписи. Windows может
+  показывать SmartScreen, а macOS — Gatekeeper. В публичном руководстве есть
+  безопасные инструкции, как действовать в этих окнах.
