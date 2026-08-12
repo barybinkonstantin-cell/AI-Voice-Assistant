@@ -1066,3 +1066,11 @@ spctl --assess --type execute --verbose=4 "src-tauri/target/universal-apple-darw
 - Установщики пока не имеют коммерческой цифровой подписи. Windows может
   показывать SmartScreen, а macOS — Gatekeeper. В публичном руководстве есть
   безопасные инструкции, как действовать в этих окнах.
+
+### Исправление ссылки в описании релиза
+
+- Относительная ссылка `../USER_GUIDE.md` на странице GitHub Release давала
+  404, потому что GitHub раскрывает такие ссылки от корня репозитория, а файл
+  находится в `docs/` ветки/тега релиза.
+- Ссылка заменена на постоянный адрес файла в теге `v1.30.6`:
+  `https://github.com/barybinkonstantin-cell/AI-Voice-Assistant/blob/v1.30.6/docs/USER_GUIDE.md`.
